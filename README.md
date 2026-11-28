@@ -16,7 +16,7 @@ near-clean UHF.
 Licensed under **Apache-2.0**.
 
 > **Status:** PIVOT is in active development. Prebuilt downloads are published on
-> the [**Releases**](../../releases) page
+> the [Releases](../../releases) page.
 
 ---
 
@@ -33,7 +33,7 @@ the newest build (the version is in the release notes and shown in-app).
 1. Download the latest
    [`PIVOT-Tactical-win64.zip`](../../releases/latest/download/PIVOT-Tactical-win64.zip)
    (or the [`PIVOT-Tactical-Setup.exe`](../../releases/latest/download/PIVOT-Tactical-Setup.exe)
-   installer for a Start-menu entry + automatic updates).
+   installer for a Start-menu entry and an uninstaller).
 2. Unzip it anywhere (e.g. the desktop) and run **`PIVOT-Tactical.exe`**.
 
 ### Linux (x86_64)
@@ -60,12 +60,13 @@ Linux Mint 21+, Pop!\_OS and similar.
 ### Then
 
 - The server prints the **LAN address** (e.g. `https://192.168.1.20:8080`).
-  Everyone — instructor and trainees — opens that address in a browser. The
-  browser will warn that the connection isn't private — that's expected for a
-  self-hosted address (PIVOT signs its own certificate, since there's no public
-  CA for a LAN-only tool); choose **Advanced → Proceed** once. This is also what
-  lets the browser grant microphone access — over a plain `http://` LAN address,
-  Firefox (and, really, any browser) won't even prompt for it.
+  Everyone, instructor and trainees, opens that address in a browser. The
+  browser will warn that the connection isn't private. That is expected: PIVOT
+  signs its own certificate because there is no public CA for a LAN-only tool.
+  Choose **Advanced → Proceed** once. HTTPS is what lets the browser grant
+  microphone access; over plain `http://` at a LAN address, browsers won't even
+  prompt for it. Plain `http://` requests to the same port are redirected to
+  `https://`.
 - Trainees enter a callsign. The instructor chooses **Log in as instructor** and
   enters the password (default `instructor` on first run — change it in Settings).
 
@@ -133,15 +134,17 @@ session as text, CSV, or a ZIP with all audio; exports include the whole session
 
 ## Updating
 
-PIVOT updates itself from this repository's GitHub Releases — an explicit,
-out-of-band action that is **never** run during an exercise:
+PIVOT updates itself from this repository's GitHub Releases, from
+**Settings → Updates**. A downloaded update only takes effect when the server
+restarts, so it never interrupts a running exercise:
 
 - **Check for updates** lists newer and older releases with their notes; update
   to the latest, update to a chosen release, or **downgrade** to an older one.
-- **Roll back to previous** instantly swaps back to the last version you ran — no
-  download, no internet — for fast recovery from a bad update.
+- **Roll back to previous** switches back to the last version you ran, with no
+  download or internet needed.
 - **Offline import** lets fully air-gapped sites apply a release package copied in
-  on removable media. Every package is verified by SHA-256 before it is applied.
+  on removable media. Every package is verified by SHA-256 before it is applied,
+  and downloaded updates must also carry a valid Ed25519 signature.
 - **Channels.** Settings → Updates offers _Stable only_ (default) or _Include
   prereleases_. Normal users stay on stable; testers can opt into the automatic
   `-dev.N` prerelease builds produced for each change (and turn on auto-update).
@@ -151,12 +154,36 @@ outside it and are never touched.
 
 ## Configuration
 
-PIVOT's runtime configuration is managed through the instructor browser UI. However, a few bootstrap settings can be configured via environment variables or command-line arguments when starting the server:
+Most settings live in the instructor's Settings page. A few bootstrap
+settings are read from environment variables or command-line arguments at
+startup:
 
-- **`PIVOT_HOST` / `--host`**: The IP address to bind to (default: `0.0.0.0` to listen on all LAN interfaces).
-- **`PIVOT_PORT` / `--port`**: The port to listen on (default: `8080`).
-- **`PIVOT_DATA_DIR` / `--data-dir`**: The directory to store the database, recordings, logs, and settings (default: `data` next to the executable).
-- **`PIVOT_AMBIENT_NOISE`**: Set to `0` to disable continuous ambient band noise ("hash") on tuned channels, resulting in a silent-when-idle net (default: `1`).
+| Variable / argument | Default | Purpose |
+| --- | --- | --- |
+| `PIVOT_HOST` / `--host` | `0.0.0.0` | Address to bind (all LAN interfaces) |
+| `PIVOT_PORT` / `--port` | `8080` | Port to listen on |
+| `PIVOT_DATA_DIR` / `--data-dir` | `data` next to the program | Database, recordings, logs and settings |
+| `PIVOT_AMBIENT_NOISE` | `1` | `0` turns off the continuous band noise ("hash") on tuned channels, giving a silent-when-idle net |
+| `PIVOT_DEFAULT_INSTRUCTOR_PASSWORD` | `instructor` | Instructor password seeded on first run only (`PIVOT_INSTRUCTOR_PASSWORD` also works) |
+| `PIVOT_TRUSTED_PROXIES` | `127.0.0.1, ::1` | Comma-separated proxies whose `X-Forwarded-For` header is trusted |
+
+Other command-line options: `--version`, `--no-tray` / `--tray` (Windows),
+and `--rollback [TAG]` for recovering from a bad update (see
+[`RELEASING.md`](RELEASING.md)).
+
+## Running from source
+
+Requires Python 3.11+ and Node.js 22.
+
+```bash
+cd frontend && npm ci && npm run build && cd ..   # served by the Python server
+pip install -e "./server[audio,transcription,dev]"
+python -m pivot                                    # then open the printed address
+```
+
+Tests: `pytest` in `server/`, and `npm test` in `frontend/`. The `audio` and
+`transcription` extras pull in aiortc/PyAV and faster-whisper; the test suite
+runs without them.
 
 ## How it works
 

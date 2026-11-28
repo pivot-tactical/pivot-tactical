@@ -2,15 +2,15 @@
 
 PIVOT is licensed under the Apache License 2.0 (see `LICENSE`). It bundles or
 links against the third-party components listed below. This file is the
-canonical inventory referenced by the spec (§13.6) and is verified in CI
-(§13.7). It is regenerated from the locked dependency set; do not edit the
-generated section by hand.
+inventory referenced by the spec (§13.6). It is maintained by hand; keep it in
+step with `server/requirements.txt` and `frontend/package.json`.
 
-> **Regeneration:** `python -m pivot.tools.licenses` (Python) and
-> `npx license-checker --production` (frontend) produce the machine-readable
-> inventory. CI fails the build if this file is stale or if any dependency
-> reports a denylisted (GPL/AGPL strong-copyleft) licence that is linked into
-> the distributed executable.
+> **Checking:** `python -m pivot.tools.licenses` (run from `server/`) prints the
+> licence of every installed Python package, and `--check` exits non-zero on a
+> denied (GPL/AGPL strong-copyleft) runtime licence. CI runs the `--check` form
+> on every pull request (§13.7) and prints an informational
+> `npx license-checker --production --summary` for the frontend. Neither
+> rewrites or validates this file.
 
 ## Licence policy
 
@@ -38,9 +38,10 @@ generated section by hand.
 | libsndfile (native, via soundfile) | 1.2.x | LGPL-2.1 | Weak copyleft | Dynamic link — replaceable |
 | SQLAlchemy | 2.x | MIT | Permissive | Attribution |
 | pydantic / pydantic-settings | 2.x | MIT | Permissive | Attribution |
-| cryptography (Ed25519 update verification) | 42.x | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
-| React | 18.x | MIT | Permissive | Attribution |
-| Vite | 5.x | MIT | Permissive | Attribution |
+| cryptography (Ed25519 update verification) | ≥ 50 | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
+| websockets | ≥ 12 | BSD-3-Clause | Permissive | Attribution |
+| python-multipart | 0.0.x | Apache-2.0 | Permissive | Attribution |
+| React / React DOM | 18.x | MIT | Permissive | Attribution |
 
 > **Updates are self-contained:** the in-app updater downloads a release archive,
 > verifies its SHA-256 and its Ed25519 signature (via `cryptography`) against the
@@ -51,10 +52,12 @@ generated section by hand.
 
 | Component | Licence | Note |
 |-----------|---------|------|
+| Vite | MIT | Builds the frontend bundle; only its output ships. |
 | PyInstaller | GPL-2.0-WITH-exception | Linking exception permits distributing the produced executable under the project's own terms. PyInstaller itself is not redistributed inside the binary. |
 | Inno Setup (`iscc`) | Permissive (jrsoftware, BSD-like) | Builds the Windows installer. Build tool only — never linked into or shipped inside the binary. |
 | cryptography (Ed25519 signing) | Apache-2.0 / BSD-3-Clause | CI also uses it to *sign* the release assets. (It is a runtime dependency too — the app uses it to *verify* signatures; listed above.) |
-| pytest | MIT | Test only |
+| pytest, pytest-asyncio | MIT / Apache-2.0 | Test only |
+| pip-licenses | MIT | Licence inventory tooling |
 | ruff | MIT | Lint only |
 
 ## Model weights
@@ -63,13 +66,9 @@ The converted CTranslate2 Whisper models distributed by SYSTRAN are MIT; the
 underlying OpenAI Whisper checkpoints are MIT. Model weights are downloaded on
 first run or bundled; no model-weight licence conflict exists (spec §13.3).
 
-## Full licence texts
+## What ships with the binary
 
-The complete, verbatim licence texts for every component above are collected in
-`legal/` at build time and shipped alongside the executable in the distribution
-ZIP (spec §13.8). The Apache-2.0 text is in `LICENSE`; the LGPL-2.1 text (for
-libsndfile) is in `legal/LGPL-2.1.txt` (added by the licence-collection step).
-
-_Last generated: pending first CI run. The list above is authored to match the
-spec dependency inventory (§13.3); exact pinned versions are written here by the
-generator once `requirements.lock` / `package-lock.json` exist._
+`packaging/pivot.spec` bundles `LICENSE`, `NOTICE`, this file and
+`REBUILD-LGPL.md` with every build (spec §13.8). There is no step yet that
+collects each component's full licence text (for example the LGPL-2.1 text for
+libsndfile) into the distribution.
