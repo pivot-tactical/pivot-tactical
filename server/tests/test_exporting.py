@@ -123,6 +123,39 @@ def test_export_csv(database):
     assert row["transcription"] == "Hello World"
 
 
+def test_export_csv_neutralises_formula_injection(database):
+    """A trainee-chosen callsign must not run as a spreadsheet formula."""
+    with database.session() as s:
+        sid = repo.start_session(s, "Test Session").id
+        event = repo.create_event(
+            s,
+            session_id=sid,
+            trainee_name='=HYPERLINK("http://evil.example","x")',
+            frequency="14.250 MHz",
+            band_region="HF",
+            tx_mode=RadioMode.PLAIN,
+            audibility=Audibility.HEARD,
+            sync_status=SyncStatus.COMPLETED,
+            timestamp_start="2026-06-05T12:00:00+00:00",
+            duration_ms=1000,
+            audio_path="test.wav",
+            dsp_profile={},
+        )
+        repo.set_transcription(
+            s,
+            event.event_id,
+            text_value="@SUM(1+1)",
+            confidence=1.0,
+            status=TranscriptionStatus.DONE,
+        )
+
+    row = next(iter(csv.DictReader(io.StringIO(export_csv(database, sid)))))
+    assert row["trainee_name"] == '\'=HYPERLINK("http://evil.example","x")'
+    assert row["transcription"] == "'@SUM(1+1)"
+    assert row["frequency"] == "14.250 MHz"
+    assert row["duration_ms"] == "1000"
+
+
 def test_export_zip(database, settings, tmp_path):
     with database.session() as s:
         cfg = ConfigStore(s)

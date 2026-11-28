@@ -77,6 +77,24 @@ def export_text(
     return "\n".join(lines) + "\n"
 
 
+# Leading characters a spreadsheet (Excel, LibreOffice, Sheets) treats as the
+# start of a formula when it opens a CSV.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    """Neutralise spreadsheet formula injection in a CSV cell.
+
+    Trainee callsigns (unauthenticated input) and transcripts end up in this
+    export, which the instructor opens in a spreadsheet; a callsign such as
+    ``=HYPERLINK(...)`` would otherwise run as a formula there. Prefixing a
+    single quote makes the cell plain text. Non-strings are left untouched.
+    """
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
 def export_csv(db: Database, session_id: str, events: list | None = None) -> str:
     if events is None:
         _, events, _, _ = _events_and_tz(db, session_id)
@@ -85,7 +103,7 @@ def export_csv(db: Database, session_id: str, events: list | None = None) -> str
     writer = csv.DictWriter(buf, fieldnames=_CSV_FIELDS, extrasaction="ignore")
     writer.writeheader()
     for e in events:
-        writer.writerow(e)
+        writer.writerow({k: _csv_safe(v) for k, v in e.items()})
     return buf.getvalue()
 
 

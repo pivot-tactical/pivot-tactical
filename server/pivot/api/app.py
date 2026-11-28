@@ -216,8 +216,14 @@ def create_app(
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
     )
-    # Safely update client IP from X-Forwarded-For when behind local reverse proxies/load balancers
-    trusted_hosts = [p.strip() for p in cfg.trusted_proxies.split(",") if p.strip()]
+    # Safely update client IP from X-Forwarded-For when behind local reverse proxies/load balancers.
+    # Not in TLS mode (force_https): there the server listens on loopback behind
+    # the plain TCP redirector (runtime/redirect.py), so *every* LAN client
+    # arrives from 127.0.0.1 and its own X-Forwarded-For would be trusted —
+    # letting any client pick its rate-limit key and brute-force the login.
+    trusted_hosts = (
+        [] if force_https else [p.strip() for p in cfg.trusted_proxies.split(",") if p.strip()]
+    )
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=trusted_hosts)
 
     app.include_router(rest.router)

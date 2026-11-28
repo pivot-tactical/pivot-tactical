@@ -169,7 +169,17 @@ def run_server(
         tls_kwargs = {"ssl_certfile": str(certfile), "ssl_keyfile": str(keyfile)}
         # Loopback + ephemeral port: the public port is owned by the redirector
         # (see _serve_with_redirect), which proxies TLS connections here.
-        config = uvicorn.Config(app, host="127.0.0.1", port=0, log_level="info", **tls_kwargs)
+        # proxy_headers=False: every peer here is the redirector on loopback,
+        # which uvicorn trusts by default, so a client's X-Forwarded-For would
+        # otherwise replace its address (see create_app).
+        config = uvicorn.Config(
+            app,
+            host="127.0.0.1",
+            port=0,
+            log_level="info",
+            proxy_headers=False,
+            **tls_kwargs,
+        )
     else:
         config = uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info")
     server = uvicorn.Server(config)
