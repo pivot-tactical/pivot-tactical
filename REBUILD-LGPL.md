@@ -25,10 +25,14 @@ PIVOT-Tactical/
 ├─ PIVOT-Tactical(.exe)
 ├─ _internal/
 │  ├─ _soundfile_data/         # libsndfile shared library
-│  │   └─ libsndfile.{dll,so,dylib}
+│  │   └─ libsndfile_*.dll / libsndfile_*.so
 │  └─ ...
 └─ ...
 ```
+
+After an in-app update, each version lives in its own `versions/app-<version>/`
+folder with this same tree, so replace the library in the version you run. A
+later update installs a fresh copy of the shipped library.
 
 (If `--onefile` is ever used instead, PyInstaller extracts these same libraries
 to a temporary directory at runtime, which still preserves replaceability.)
@@ -47,9 +51,9 @@ to a temporary directory at runtime, which still preserves replaceability.)
 If you prefer to rebuild the whole application against your own libsndfile:
 
 ```bash
-pip install -r server/requirements.txt pyinstaller # installs deps & build tools
-cd frontend && npm install && npm run build && cd ..
-pyinstaller packaging/pivot.spec                 # produces dist/PIVOT-Tactical/
+pip install -r server/requirements.txt pyinstaller
+cd frontend && npm ci && npm run build && cd ..
+pyinstaller --noconfirm packaging/pivot.spec    # run from the repo root
 ```
 
 The produced `dist/PIVOT-Tactical/` tree has the same swappable layout shown above.
