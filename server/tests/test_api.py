@@ -552,6 +552,28 @@ def test_untrusted_peer_cannot_spoof_x_forwarded_for(raw_client):
     assert r.status_code == 429
 
 
+def test_tls_mode_ignores_x_forwarded_for_even_from_trusted_proxy(settings):
+    # In TLS mode every client reaches uvicorn through the loopback redirector,
+    # so a "trusted" loopback peer is really any LAN client: its forwarded header
+    # must not pick the rate-limit bucket.
+    app = create_app(
+        settings.model_copy(update={"trusted_proxies": "testclient"}), force_https=True
+    )
+    with TestClient(app, base_url="https://testserver") as c:
+        for i in range(5):
+            c.post(
+                "/api/login",
+                json={"role": "instructor", "password": "wrong"},
+                headers={"X-Forwarded-For": f"203.0.113.{i}"},
+            )
+        r = c.post(
+            "/api/login",
+            json={"role": "instructor", "password": "wrong"},
+            headers={"X-Forwarded-For": "203.0.113.99"},
+        )
+    assert r.status_code == 429
+
+
 def _assert_forwarded_ips_limited_separately(raw_client):
     headers_client1 = {"X-Forwarded-For": "203.0.113.195"}
     headers_client2 = {"X-Forwarded-For": "203.0.113.196"}
