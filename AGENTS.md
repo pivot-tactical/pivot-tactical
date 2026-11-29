@@ -27,7 +27,7 @@ Dependabot security-update pull requests (`.github/dependabot.yml`) are reviewed
 
 ## Code, workflow and secret scanning
 
-Three more checks run on every pull request. Like the dependency scan, each one looks at the **whole repository**, not just what the pull request changes, and any finding fails the check. Treat a failure as this pull request's to deal with, including on code it never touched.
+Three more checks run on every pull request. All four security scans are reusable workflows called from `.github/workflows/ci.yml`, and the prerelease build there waits for them to pass. Like the dependency scan, each one looks at the **whole repository**, not just what the pull request changes, and any finding fails the check. Treat a failure as this pull request's to deal with, including on code it never touched.
 
 | Workflow | Tool | What it checks |
 |---|---|---|
@@ -71,11 +71,6 @@ repositories found three byte-identical pull requests renaming a single import,
 three separate attempts at splitting one function, and three sets of tests for
 one endpoint — eleven of the thirty rejected pull requests were duplicates of
 another open one.
-
-`.github/workflows/overlapping-pr-check.yml` comments on a pull request when
-another open one edits the same files. It does not block anything; overlap is
-normal on a busy branch. Treat it as a prompt to check whether the two are doing
-the same work, and to close the weaker one before both reach review.
 
 ## Reporting "no change needed"
 

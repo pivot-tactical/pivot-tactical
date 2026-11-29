@@ -8,8 +8,10 @@ name: CodeQL
 # Security tab for same-repository pull requests. Findings are fixed or taken
 # to the owner; they are never suppressed unattended (see AGENTS.md).
 
+# Called from ci.yml on every pull request (not triggered on its own), so the
+# prerelease build there can wait for this scan with `needs`.
 on:
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read

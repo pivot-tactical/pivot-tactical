@@ -2,9 +2,11 @@ name: CI
 
 # Single pipeline so the prerelease build can depend on CI via `needs` (job
 # dependencies only work within one workflow). Order of operations on a PR:
-#   backend (licence → lint → tests) + frontend  ──►  prerelease build ──► publish
-# The prerelease jobs only start once CI has passed, so a broken commit never
-# produces a published build.
+#   backend (licence → lint → tests) + frontend
+#   + security scans (CodeQL, gitleaks, OSV-Scanner, zizmor)
+#     ──►  prerelease version ──► prerelease build ──► publish
+# The prerelease jobs only start once every other check has passed, so a broken
+# or flagged commit never spends runner time on (or publishes) a build.
 #
 # `push` is limited to main to avoid the duplicate run you get when a PR-branch
 # push fires both `push` and `pull_request` for the same commit.
@@ -95,6 +97,33 @@ jobs:
         # summary; the enforced denylist gate is the Python scan in the backend job.
         run: npx --yes license-checker --production --summary --excludePrivatePackages || true
 
+  # ---- Security scans ----
+  # Each is a reusable workflow (on: workflow_call) so the prerelease jobs below
+  # can `needs` them. Pull requests only, as before; they are not run on pushes
+  # to main.
+  codeql:
+    name: CodeQL
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      security-events: write # upload results to the Security tab
+    uses: ./.github/workflows/codeql.yml
+
+  gitleaks:
+    name: Secret scan
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/gitleaks.yml
+
+  osv-scanner:
+    name: Vulnerability scan
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/osv-scanner.yml
+
+  zizmor:
+    name: Workflow security
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/zizmor.yml
+
   # A prerelease is built only when a commit actually changes the app or its
   # build. This is an ALLOWLIST: it ignores test files, CI/workflows, agentic
   # tool logs (.claude/**), docs, LICENSE/NOTICE — anything that doesn't change
@@ -151,9 +180,12 @@ jobs:
   # mis-rank itself against the releases list. The dev counter resets per base
   # version (the first build after shipping v1.0.0 is v1.0.1-dev.1), so it's
   # derived from the existing releases rather than the global run number.
+  #
+  # Waits for every other check (tests, builds and security scans) so no tag is
+  # claimed and no build runner is started for a commit that fails any of them.
   prerelease-version:
     name: Compute prerelease version
-    needs: [changes]
+    needs: [changes, backend, frontend, codeql, gitleaks, osv-scanner, zizmor]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -226,7 +258,7 @@ jobs:
             core.setOutput('version', version);
             core.info(`Next prerelease: v${version}`);
 
-  # ---- Prerelease: only after CI passes, only on same-repo PRs with code ----
+  # ---- Prerelease: only after all checks pass, only on same-repo PRs with code ----
   # Two explicitly-named jobs (not a matrix) so the check labels stay clean even
   # when skipped. The build steps live in a shared composite action to avoid
   # duplication.

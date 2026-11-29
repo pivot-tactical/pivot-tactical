@@ -8,8 +8,10 @@ name: Secret scan (gitleaks)
 # only the owner may mark a finding as a false positive in .gitleaksignore
 # (see AGENTS.md).
 
+# Called from ci.yml on every pull request (not triggered on its own), so the
+# prerelease build there can wait for this scan with `needs`.
 on:
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
