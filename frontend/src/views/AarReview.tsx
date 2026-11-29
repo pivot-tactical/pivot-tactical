@@ -7,13 +7,23 @@ import "./AarReview.css";
 type Confidence = "all" | "low" | "high" | "unknown";
 type ExportFormat = "zip" | "text" | "csv";
 
+// Intl.DateTimeFormat construction is expensive and dateTime runs twice per
+// listed transmission on every render (each filter keystroke), so reuse one
+// formatter per timezone.
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+
 function dateTime(iso: string, timezone: string): string {
   const date = new Date(iso);
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      timeZone: timezone, year: "numeric", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-    }).format(date);
+    let format = dateTimeFormats.get(timezone);
+    if (!format) {
+      format = new Intl.DateTimeFormat(undefined, {
+        timeZone: timezone, year: "numeric", month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      });
+      dateTimeFormats.set(timezone, format);
+    }
+    return format.format(date);
   } catch {
     return iso;
   }
