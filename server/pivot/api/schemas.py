@@ -7,6 +7,15 @@ from pydantic import BaseModel, Field, field_validator
 from pivot.core.crypto import RadioMode
 
 
+def _reject_path_separators(v: str | None) -> str | None:
+    """Reject a filename-like value (release tag, asset name) containing a path."""
+    if not v:
+        return v
+    if "/" in v or "\\" in v or ".." in v:
+        raise ValueError("must be a valid filename without path separators")
+    return v
+
+
 class LoginRequest(BaseModel):
     # Trainees send a callsign; instructors send role="instructor" + password.
     name: str | None = Field(default=None, max_length=32)
@@ -79,11 +88,7 @@ class ApplyUpdateRequest(BaseModel):
     @field_validator("tag", "asset_name")
     @classmethod
     def validate_filename(cls, v: str) -> str:
-        if not v:
-            return v
-        if "/" in v or "\\" in v or ".." in v:
-            raise ValueError("must be a valid filename without path separators")
-        return v
+        return _reject_path_separators(v)
 
     @field_validator("asset_url", "sha256_url", "sig_url")
     @classmethod
@@ -114,11 +119,7 @@ class RollbackRequest(BaseModel):
     @field_validator("tag")
     @classmethod
     def validate_filename(cls, v: str | None) -> str | None:
-        if not v:
-            return v
-        if "/" in v or "\\" in v or ".." in v:
-            raise ValueError("must be a valid filename without path separators")
-        return v
+        return _reject_path_separators(v)
 
 
 class RestartRequest(BaseModel):

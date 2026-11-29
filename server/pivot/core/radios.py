@@ -18,7 +18,6 @@ answers "who is on this net, who is keyed, and what does each listener hear".
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pivot.core.bands import region_for
 from pivot.core.crypto import RadioMode, Reception, resolve_listener
 from pivot.core.timebase import utc_now
 
@@ -65,10 +64,6 @@ class Radio:
         if self.syncing:
             return "crypto-sync"
         return "idle"
-
-    @property
-    def region_label(self) -> str:
-        return region_for(self.frequency_hz).label
 
 
 class RadioRegistry:

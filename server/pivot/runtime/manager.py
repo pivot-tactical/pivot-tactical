@@ -43,11 +43,6 @@ from pivot.db.config_store import ConfigStore
 from pivot.db.database import Database
 from pivot.dsp.engine import DspEngine
 
-# Fallback power-on frequency used when no operator default is configured. The
-# effective default is the ``default_frequency_hz`` config key (instructor
-# Settings page); this constant only seeds that default.
-DEFAULT_FREQUENCY_HZ = 7_000_000.0  # a quiet HF spot to power on at
-
 # Auto-assigned instructor radio labels ("Radio 1", "Radio 2", …). Only labels
 # matching this pattern are renumbered after a removal; custom labels are kept.
 _DEFAULT_RADIO_LABEL = re.compile(r"^Radio \d+$")
