@@ -116,7 +116,10 @@ def login(
     if not name:
         raise HTTPException(status_code=400, detail="callsign required")
     trainee_id = req.trainee_id or str(uuid.uuid4())
-    info = manager.login(name, trainee_id)
+    try:
+        info = manager.login(name, trainee_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return LoginResponse(role="trainee", **info)
 
 
