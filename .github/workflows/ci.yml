@@ -107,22 +107,22 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload results to the Security tab
-    uses: ./.github/workflows/codeql.yml
+    uses: $/.github/workflows/codeql.yml
 
   gitleaks:
     name: Secret scan
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/gitleaks.yml
+    uses: $/.github/workflows/gitleaks.yml
 
   osv-scanner:
     name: Vulnerability scan
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/osv-scanner.yml
+    uses: $/.github/workflows/osv-scanner.yml
 
   zizmor:
     name: Workflow security
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/zizmor.yml
+    uses: $/.github/workflows/zizmor.yml
 
   # A prerelease is built only when a commit actually changes the app or its
   # build. This is an ALLOWLIST: it ignores test files, CI/workflows, agentic
