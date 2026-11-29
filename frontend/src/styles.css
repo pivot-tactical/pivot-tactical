@@ -59,9 +59,13 @@ body {
 .btn--primary { background: #11351f; border-color: var(--green); color: #d7ffe6; font-weight: 600; }
 .btn--ghost { background: transparent; }
 .btn--step { padding: 10px 14px; font-size: 18px; }
+/* Destructive / "live hazard" actions: Stop Session, Restart anyway, Delete,
+   and an instructor's Jam toggle while the jammer is on. */
+.btn--danger { border-color: var(--red); color: var(--red); background: #2a0f0f; }
+.btn--danger:hover { border-color: var(--red); background: #3a1414; }
 
 /* ---------- login ---------- */
-.login { display: grid; place-items: center; height: 100%; padding: 24px; }
+.login { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100%; padding: 24px; }
 .login__card { width: min(420px, 100%); padding: 32px; text-align: center; }
 .login__title { font-family: var(--mono); letter-spacing: 8px; margin: 0; font-size: 44px; color: var(--green); }
 .login__subtitle { color: var(--muted); margin: 6px 0 28px; font-size: 13px; }
@@ -80,7 +84,7 @@ body {
 .input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .login .btn--primary { width: 100%; padding: 14px; font-size: 16px; }
 .login__switch { width: 100%; margin-top: 10px; font-size: 13px; }
-.login__status { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; font-size: 13px; }
+.login__status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 22px; font-size: 13px; }
 .login__hint { color: var(--amber); font-size: 12px; margin-top: 12px; }
 .status-dot { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -102,7 +106,7 @@ body {
 .freq { text-align: center; }
 .freq__display { font-size: 64px; color: var(--green); text-shadow: 0 0 18px rgba(54, 211, 107, 0.35); }
 .freq__unit { font-size: 22px; color: var(--muted); margin-left: 10px; }
-.freq__controls { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 12px; }
+.freq__controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-top: 12px; }
 .freq__entry { width: 160px; text-align: center; font-size: 20px; }
 .radio__row { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 26px 0; }
 
@@ -233,6 +237,18 @@ body {
 .ptt--secure_tx .ptt__state { color: var(--cyan); }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 
+/* Phone widths: shrink the big frequency readout so "145.0000 MHz" fits the
+   panel, and let the dial and signal meter stack instead of squeezing the
+   meter to a sliver. */
+@media (max-width: 420px) {
+  .radio { padding: 16px; }
+  .radio__panel, .radio--multi .radio__panel { padding: 18px; }
+  .radio .freq__display, .radio--multi .freq__display { font-size: 40px; }
+  .radio .freq__unit, .radio--multi .freq__unit { font-size: 16px; margin-left: 6px; }
+  .radio .radio__row { flex-wrap: wrap; }
+  .radio .signal { min-width: 140px; }
+}
+
 .radio__footer { margin-top: auto; padding-top: 18px; text-align: center; }
 
 /* ---------- AAR ---------- */
@@ -293,11 +309,15 @@ body {
 
 /* ---------- instructor console ---------- */
 .console { display: flex; flex-direction: column; height: 100%; }
-.console__bar { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.console__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .console__brand { color: var(--green); letter-spacing: 2px; font-weight: 600; }
 .console__session { display: flex; gap: 8px; align-items: center; flex: 1; }
-.console__session .input { max-width: 240px; }
-.console__tabs { display: flex; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.console__session .input { max-width: 240px; min-width: 0; }
+/* Console-level notices (loading, load/session errors) sit directly under the
+   bar; give them the same side gutter as the bar instead of touching the edge. */
+.console > .login__hint, .console > .muted { margin: 10px 18px; }
+.console > .audio-controls { margin: 12px 18px; }
+.console__tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .tabbtn:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .tabbtn { background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--muted); padding: 8px 16px; cursor: pointer; font: inherit; }
 .tabbtn:hover { color: var(--text); }
@@ -458,4 +478,16 @@ body {
      session divider above it carries the full stamp. Session dividers are flex,
      not grid, so they keep their date. */
   .logrow .logstamp__date { display: none; }
+}
+
+/* Honour the OS "reduce motion" setting: stop the looping pulse/sweep
+   animations and the dial/fill transitions. State is still conveyed by colour
+   and text, so nothing is lost. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
