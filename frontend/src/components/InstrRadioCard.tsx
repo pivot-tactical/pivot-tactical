@@ -176,6 +176,7 @@ export function InstrRadioCard({ radio, index, socket, audio, phase, scenario, r
             <button
               className={`btn ${jammed ? "btn--danger" : ""}`}
               aria-label={`Jam ${radio.name} channel`}
+              aria-pressed={jammed}
               title={`Jam ${radio.name} channel (a wall of jammer noise; trainees must change frequency)`}
               disabled={controlsDisabled || netBusy} onClick={() => { void setNet({ jammed: !jammed }); }}
             >

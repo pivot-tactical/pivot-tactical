@@ -38,7 +38,7 @@ function TraineeLoginForm({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && valid && onSubmit()}
           aria-invalid={name.trim().length > 0 && !valid}
-          aria-describedby="callsign-error"
+          aria-describedby={name.trim().length > 0 && !valid ? "callsign-error" : undefined}
         />
       </label>
       {name.trim().length > 0 && !valid && (

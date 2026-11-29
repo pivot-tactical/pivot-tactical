@@ -509,7 +509,7 @@ function LiveLogTab({ entries, timezone, onEventUpdate }: {
               </span>
               <span className="mono">{ev.trainee_name}</span>
               <span className="mono">{ev.frequency}</span>
-              <span title={ev.tx_mode}>{ev.tx_mode === "Cypher" ? "🔒" : "◌"}</span>
+              <span role="img" aria-label={ev.tx_mode} title={ev.tx_mode}>{ev.tx_mode === "Cypher" ? "🔒" : "◌"}</span>
               <span className={`event__aud aud--${ev.audibility.split("-")[0].toLowerCase()}`}>{ev.audibility}</span>
               <TranscriptCell ev={ev} onEventUpdate={onEventUpdate} />
             </div>
