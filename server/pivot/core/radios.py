@@ -195,9 +195,18 @@ class RadioRegistry:
         The audio router groups identical Receptions into one encoded stream
         (the fan-out optimisation, §6.3 / Appendix A.4).
         """
+        # Called per 20 ms frame per transmitter, so scan the registry once and
+        # derive each listener's "other on-air stations" from that one pass
+        # rather than re-scanning every radio per listener (as render_for does).
+        on_net = self.radios_on_net(freq_hz)
+        on_air = [r for r in on_net if r.on_air]
         result: dict[str, Reception] = {}
-        for r in self.radios_on_net(freq_hz):
-            result[r.radio_id] = self.render_for(r.radio_id)
+        for r in on_net:
+            result[r.radio_id] = resolve_listener(
+                rx_mode=r.mode,
+                active_tx_modes=[t.mode for t in on_air if t.radio_id != r.radio_id],
+                listener_is_transmitting=r.transmitting,
+            )
         return result
 
     # -- internals --------------------------------------------------------- #
