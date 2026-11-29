@@ -6,8 +6,10 @@ name: Vulnerability scan
 # Any severity fails the check unless it is listed in osv-scanner.toml, and
 # entries there are added only by the repository owner's decision (AGENTS.md).
 
+# Called from ci.yml on every pull request (not triggered on its own), so the
+# prerelease build there can wait for this scan with `needs`.
 on:
-  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
