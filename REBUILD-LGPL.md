@@ -13,7 +13,7 @@ This document explains how, satisfying the project's obligations under spec
    `soundfile`), never statically baked in. PIVOT does not modify its source.
 2. The distribution must let you **swap in your own build** of the library.
 3. The LGPL licence text and a notice of which component is LGPL ship with the
-   binary (see `NOTICE` and `THIRD-PARTY-LICENSES.md`).
+   binary (`licenses/LGPL-2.1.txt`, `NOTICE` and `THIRD-PARTY-LICENSES.md`).
 
 ## Where the library lives in a build
 

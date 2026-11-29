@@ -4,8 +4,10 @@ Copyright 2026 PIVOT Tactical Contributors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This product includes and/or dynamically links against third-party software.
-The full licence texts are reproduced in THIRD-PARTY-LICENSES.md. A summary of
-bundled components and their licences:
+THIRD-PARTY-LICENSES.md is the inventory. The full licence texts ship with each
+build: every Python package's own licence files are in its *.dist-info folder,
+and the licenses/ folder holds the LGPL-2.1 text (for libsndfile) and React's
+licence. A summary of bundled components and their licences:
 
   aiortc                   — BSD-3-Clause    — WebRTC transport
   PyAV (av)                — BSD-3-Clause    — media handling for aiortc
