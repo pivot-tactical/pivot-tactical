@@ -63,6 +63,26 @@ router = APIRouter()
 
 _AUDIO_QUEUE_MAX = 64  # ~1.3 s of 20 ms frames; drop rather than lag on a slow client
 
+# Manager broadcasts that carry instructor-only data, never forwarded to a
+# trainee socket. Each mirrors a REST endpoint gated by ``require_instructor``:
+# the live event log and its transcripts (``/api/events/recent``), the terminal
+# monitor (``/api/admin/terminals``; its radio ids are the trainee ids, so
+# leaking them would let one terminal reconnect as another and take over its
+# radio), the instructor radio list and the update status.
+_INSTRUCTOR_ONLY_BROADCASTS = frozenset(
+    {
+        "event_logged",
+        "transcription_updated",
+        "terminal_update",
+        "instructor_radios",
+        "update_status",
+    }
+)
+
+
+def _trainee_may_receive(msg: dict) -> bool:
+    return msg.get("type") not in _INSTRUCTOR_ONLY_BROADCASTS
+
 _ALLOW_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -126,10 +146,26 @@ async def websocket_endpoint(ws: WebSocket) -> None:
 # --------------------------------------------------------------------------- #
 
 
+async def _trainee_login(ws: WebSocket, manager, name: str, trainee_id: str) -> dict | None:
+    """Register the terminal, or refuse and close the socket (returns None).
+
+    The login is refused for a ``trainee_id`` that would alias a radio this
+    terminal does not own (an instructor radio, or another terminal's).
+    """
+    try:
+        return manager.login(name, trainee_id)
+    except ValueError as exc:
+        await ws.send_json({"type": "error", "payload": {"detail": str(exc)}})
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION, reason=str(exc))
+        return None
+
+
 async def _trainee_session(ws: WebSocket, manager) -> None:
     name = ws.query_params.get("name", "TRAINEE")
     trainee_id = ws.query_params.get("trainee_id") or str(uuid.uuid4())
-    info = manager.login(name, trainee_id)
+    info = await _trainee_login(ws, manager, name, trainee_id)
+    if info is None:
+        return
     primary_id = info["radio_id"]
     login_epoch = info.get("epoch")
 
@@ -144,7 +180,7 @@ async def _trainee_session(ws: WebSocket, manager) -> None:
     # and the extraction also dropped the explanatory comments on each step.
     queue = manager.subscribe()
     audio_out: asyncio.Queue = asyncio.Queue(maxsize=_AUDIO_QUEUE_MAX)
-    outbound = asyncio.create_task(_pump_outbound(ws, queue))
+    outbound = asyncio.create_task(_pump_outbound(ws, queue, _trainee_may_receive))
     audio_pump = asyncio.create_task(_pump_audio(ws, audio_out))
     # A terminal may run several radios (§3.2.2), each on its own frequency and
     # each with its own PTT/crypto-sync lifecycle, so the keyed set and the sync
@@ -545,11 +581,18 @@ def _tagged_sink(audio_out: asyncio.Queue, radio_id: str):
     return put
 
 
-async def _pump_outbound(ws: WebSocket, queue: asyncio.Queue) -> None:
-    """Forward JSON broadcast messages from the manager to this client."""
+async def _pump_outbound(
+    ws: WebSocket, queue: asyncio.Queue, allow: Callable[[dict], bool] | None = None
+) -> None:
+    """Forward JSON broadcast messages from the manager to this client.
+
+    ``allow``, when given, drops any message it rejects (the trainee filter).
+    """
     try:
         while True:
             msg = await queue.get()
+            if allow is not None and not allow(msg):
+                continue
             await ws.send_json(msg)
     except (WebSocketDisconnect, RuntimeError):
         pass

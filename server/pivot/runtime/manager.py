@@ -269,7 +269,11 @@ class SessionManager:
 
         On reconnect within a session the radio resumes on its persisted
         frequency and crypto mode — mode is never auto-reset (§3.4.4, §8.3).
+
+        Raises ``ValueError`` for a ``trainee_id`` that would alias a radio the
+        caller does not own (see :meth:`_check_trainee_id`).
         """
+        self._check_trainee_id(trainee_id)
         freq_hz, mode = self._load_trainee_initial_state(trainee_id, name)
         radio_id = trainee_id
         self._ensure_primary_radio(radio_id, trainee_id, name, freq_hz, mode)
@@ -285,6 +289,27 @@ class SessionManager:
             "mode": mode.value,
             "epoch": epoch,
         }
+
+    def _check_trainee_id(self, trainee_id: str) -> None:
+        """Refuse a client-chosen ``trainee_id`` that aliases someone else's radio.
+
+        The id is supplied unauthenticated by the client and doubles as the
+        terminal's radio id and as the owner key of its radios, so it must not
+        be the instructor owner key (whose radios a disconnect would then
+        remove), an instructor radio id, a slot radio id (``…#N``), or the id
+        of a live radio owned by another terminal. Browser-generated ids are
+        UUIDs, so no legitimate terminal is affected.
+        """
+        if (
+            not trainee_id
+            or trainee_id == INSTRUCTOR_OWNER
+            or trainee_id.startswith("instr-")
+            or "#" in trainee_id
+        ):
+            raise ValueError("invalid trainee id")
+        existing = self.registry.get(trainee_id)
+        if existing is not None and (existing.is_instructor or existing.owner != trainee_id):
+            raise ValueError("invalid trainee id")
 
     def disconnect(self, trainee_id: str, epoch: int | None = None) -> None:
         # If a newer connection for this trainee has logged in since (reconnect),
