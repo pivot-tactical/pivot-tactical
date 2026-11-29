@@ -2,14 +2,42 @@
 // during a restart (e.g. applying an update) or any network blip. It clears
 // itself when the socket reconnects, so the operator always knows whether the
 // page is live.
+//
+// The banner is fixed to the top of the viewport, so while it is showing it
+// publishes its height as `--conn-banner-h` on the root element; the body is
+// padded by that amount (styles.css) so the page header sits below the banner
+// instead of underneath it. The height is measured rather than assumed because
+// the message wraps onto two or three lines on narrow phones.
+
+import { useLayoutEffect, useRef } from "react";
 
 export type ConnState = "online" | "offline" | "restarting" | "connecting";
 
+const HEIGHT_VAR = "--conn-banner-h";
+
 export function ConnectionBanner({ state }: { state: ConnState }) {
-  if (state === "online") return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = state !== "online";
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!visible || !el) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty(HEIGHT_VAR, `${el.offsetHeight}px`);
+    publish();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(publish) : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.style.removeProperty(HEIGHT_VAR);
+    };
+  }, [visible]);
+
+  if (!visible) return null;
   const restarting = state === "restarting";
   return (
     <div
+      ref={ref}
       role="status"
       style={{
         position: "fixed",

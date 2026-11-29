@@ -50,4 +50,12 @@ describe("ConnectionBanner", () => {
       background: "#f0c000",
     });
   });
+
+  it("reserves its height on the page while showing and releases it when online", () => {
+    const root = document.documentElement;
+    const { rerender } = render(<ConnectionBanner state="offline" />);
+    expect(root.style.getPropertyValue("--conn-banner-h")).toMatch(/^\d+px$/);
+    rerender(<ConnectionBanner state="online" />);
+    expect(root.style.getPropertyValue("--conn-banner-h")).toBe("");
+  });
 });

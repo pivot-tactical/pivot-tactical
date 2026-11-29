@@ -29,6 +29,9 @@ body {
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
+  /* Room for the fixed connection banner while it is showing; the banner sets
+     --conn-banner-h to its measured height and removes it when it hides. */
+  padding-top: var(--conn-banner-h, 0px);
 }
 
 .mono { font-family: var(--mono); }
