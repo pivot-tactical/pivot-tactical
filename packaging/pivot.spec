@@ -19,7 +19,7 @@
 import os
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
 
 REPO = Path(os.getcwd())
 SERVER = REPO / "server"
@@ -46,7 +46,25 @@ datas = [
     (str(REPO / "NOTICE"), "."),
     (str(REPO / "THIRD-PARTY-LICENSES.md"), "."),
     (str(REPO / "REBUILD-LGPL.md"), "."),
+    # Full licence texts that no package ships for us (LGPL-2.1 for libsndfile).
+    (str(REPO / "licenses"), "licenses"),
 ]
+
+# Each runtime package's dist-info folder carries its own LICENSE file(s), so
+# copying the metadata ships every component's full licence text.
+RUNTIME_DISTS = (
+    "aiortc", "av", "ctranslate2", "cryptography", "fastapi", "faster-whisper",
+    "numpy", "pydantic", "pydantic-settings", "python-multipart", "scipy",
+    "soundfile", "sqlalchemy", "starlette", "uvicorn", "websockets",
+)
+for dist in RUNTIME_DISTS:
+    datas += copy_metadata(dist)
+
+# React's MIT licence, from the frontend install used for the build.
+for pkg in ("react", "react-dom"):
+    lic = REPO / "frontend" / "node_modules" / pkg / "LICENSE"
+    if lic.is_file():
+        datas.append((str(lic), f"licenses/{pkg}"))
 if FRONTEND_DIST.is_dir():
     # Served by FastAPI at the LAN address; located via PIVOT_FRONTEND_DIST or
     # the bundled 'frontend_dist' folder (see pivot.api.app.frontend_dist_dir).

@@ -69,6 +69,12 @@ first run or bundled; no model-weight licence conflict exists (spec §13.3).
 ## What ships with the binary
 
 `packaging/pivot.spec` bundles `LICENSE`, `NOTICE`, this file and
-`REBUILD-LGPL.md` with every build (spec §13.8). There is no step yet that
-collects each component's full licence text (for example the LGPL-2.1 text for
-libsndfile) into the distribution.
+`REBUILD-LGPL.md` with every build (spec §13.8), along with the full licence
+texts:
+
+- each runtime Python package's `*.dist-info` folder, which holds that
+  package's own licence files (the list is `RUNTIME_DISTS` in the spec; add new
+  runtime dependencies to it);
+- `licenses/LGPL-2.1.txt`, the LGPL-2.1 text for libsndfile, which soundfile
+  doesn't ship itself;
+- React and React DOM's `LICENSE` files, under `licenses/react*/`.
