@@ -617,9 +617,11 @@ class SessionManager:
         frame_samples: int,
         primed: set[str],
         sent_sinks: set[int],
+        *,
+        net_on_air: bool,
     ) -> None:
         """Render and emit idle noise to all idle listeners on a given net."""
-        if self.registry.active_transmitters_on_net(freq):
+        if net_on_air:
             for rid in listeners:
                 primed.discard(rid)
             return
@@ -664,13 +666,21 @@ class SessionManager:
             return
 
         groups, freq_of = self._group_idle_listeners(primed)
+        # Nets with a station on air, from one pass over the registry, rather
+        # than re-scanning every radio once per net (this runs ~50x/s). Same
+        # net_key the registry's net queries use.
+        net_key = self.registry.net_key
+        on_air_nets = {
+            net_key(r.frequency_hz) for r in self.registry.all() if r.on_air
+        }
 
         # At most one idle frame per distinct sink per tick: an instructor binds
         # several radios to one queue, and N frames/tick would overflow it.
         sent_sinks: set[int] = set()
         for key, listeners in groups.items():
             self._render_idle_noise_for_net(
-                freq_of[key], listeners, frame_samples, primed, sent_sinks
+                freq_of[key], listeners, frame_samples, primed, sent_sinks,
+                net_on_air=key in on_air_nets,
             )
 
     @staticmethod
