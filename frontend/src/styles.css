@@ -25,7 +25,9 @@ html, body, #root {
 }
 
 body {
-  background: radial-gradient(circle at 50% -10%, #14201a 0%, var(--bg) 60%);
+  /* Paint the glow once; without no-repeat it tiled every viewport height and
+     left a visible seam on pages taller than the window. */
+  background: radial-gradient(circle at 50% -10%, #14201a 0%, var(--bg) 60%) no-repeat var(--bg);
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -302,8 +304,11 @@ body {
 .console { display: flex; flex-direction: column; height: 100%; }
 .console__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .console__brand { color: var(--green); letter-spacing: 2px; font-weight: 600; }
-.console__session { display: flex; gap: 8px; align-items: center; flex: 1; }
-.console__session .input { max-width: 240px; min-width: 0; }
+.console__session { display: flex; gap: 8px; align-items: center; flex: 1 1 280px; }
+/* The basis above makes the session controls drop to their own line on phones
+   rather than squeezing the name field to an unusable sliver. */
+.console__session .input { flex: 0 1 240px; min-width: 0; }
+.console__session .btn { white-space: nowrap; }
 /* Console-level notices (loading, load/session errors) sit directly under the
    bar; give them the same side gutter as the bar instead of touching the edge. */
 .console > .login__hint, .console > .muted { margin: 10px 18px; }
@@ -327,6 +332,9 @@ body {
 .row.between { justify-content: space-between; }
 .mt { margin-top: 12px; }
 
+/* Wide tables scroll sideways inside their card on phones instead of running
+   past its edge (which hid the Kick button off-screen). */
+.tbl-scroll { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
 .tbl td { padding: 6px 8px; border-bottom: 1px solid #162016; }

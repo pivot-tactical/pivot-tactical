@@ -12,6 +12,6 @@
 .aar-review__notice { display: grid; justify-items: start; gap: 10px; margin: 12px 0; color: var(--amber); }
 @media (max-width: 640px) {
   .aar-review .aar__bar { padding: 12px; }
-  .aar-review .aar__sessions { max-height: 200px; border-bottom: 1px solid var(--line); }
+  .aar-review .aar__sessions { max-height: 200px; border-right: none; border-bottom: 1px solid var(--line); }
   .aar-review .aar__body { grid-template-rows: auto 1fr; }
 }
