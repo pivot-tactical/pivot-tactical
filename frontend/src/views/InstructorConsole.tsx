@@ -747,22 +747,24 @@ function MonitorTab({ terminals, disabled }: { terminals: Terminal[]; disabled: 
     <section className="card pad">
       <h3>Connected Terminals ({terminals.length})</h3>
       {error && <p role="alert" className="login__hint">{error}</p>}
-      <table className="tbl">
-        <thead><tr><th>Callsign</th><th>Frequency</th><th>Mode</th><th>Status</th><th>Last</th><th></th></tr></thead>
-        <tbody>
-          {terminals.map((t) => (
-            <tr key={t.radio_id}>
-              <td className="mono">{t.name}</td>
-              <td className="mono">{t.frequency} <small className="muted">{t.band_region}</small></td>
-              <td>{t.mode}</td>
-              <td>{t.status}</td>
-              <td className="mono muted">{t.last_activity.slice(11, 19)}</td>
-              <td><button className="btn btn--ghost" onClick={() => kick(t.radio_id)} disabled={disabled || busy}>Kick</button></td>
-            </tr>
-          ))}
-          {terminals.length === 0 && <tr><td colSpan={6} className="muted">No trainees connected.</td></tr>}
-        </tbody>
-      </table>
+      <div className="tbl-scroll">
+        <table className="tbl">
+          <thead><tr><th>Callsign</th><th>Frequency</th><th>Mode</th><th>Status</th><th>Last</th><th></th></tr></thead>
+          <tbody>
+            {terminals.map((t) => (
+              <tr key={t.radio_id}>
+                <td className="mono">{t.name}</td>
+                <td className="mono">{t.frequency} <small className="muted">{t.band_region}</small></td>
+                <td>{t.mode}</td>
+                <td>{t.status}</td>
+                <td className="mono muted">{t.last_activity.slice(11, 19)}</td>
+                <td><button className="btn btn--ghost" onClick={() => kick(t.radio_id)} disabled={disabled || busy}>Kick</button></td>
+              </tr>
+            ))}
+            {terminals.length === 0 && <tr><td colSpan={6} className="muted">No trainees connected.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
