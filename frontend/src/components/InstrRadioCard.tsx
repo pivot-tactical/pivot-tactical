@@ -7,10 +7,8 @@ import { ModeDial } from "./ModeDial";
 import { METER_DECAY, SignalMeter } from "./SignalMeter";
 import { VolumeSlider } from "./VolumeSlider";
 import { formatMHz as fmtMHz, snapToGrid, steppedFrom } from "../freq";
-import type { NetScenario, RadioState, TxPhase } from "../types";
+import type { NetScenario, RadioState, RxLevels, TxPhase } from "../types";
 import { PivotSocket } from "../ws";
-
-export type RxLevels = React.MutableRefObject<Record<string, number>>;
 
 export interface InstrRadioCardProps {
   radio: RadioState;
