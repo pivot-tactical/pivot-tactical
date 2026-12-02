@@ -193,15 +193,7 @@ async def _trainee_session(ws: WebSocket, manager) -> None:
     sinks: dict[str, object] = {}
 
     def sync_radio_sinks() -> None:
-        live = {r["radio_id"] for r in manager.trainee_radios(trainee_id)}
-        for rid in list(sinks):
-            if rid not in live:
-                manager.unregister_audio_sink(rid, sinks.pop(rid))
-        for rid in live:
-            if rid not in sinks:
-                sink = _tagged_sink(audio_out, rid)
-                sinks[rid] = sink
-                manager.register_audio_sink(rid, sink)
+        _sync_sinks(manager, sinks, audio_out, manager.trainee_radios(trainee_id))
 
     sync_radio_sinks()
     # Fixed for the life of the socket: the ids never change, and the set/dict
@@ -275,15 +267,7 @@ async def _instructor_session(ws: WebSocket, manager) -> None:
     sinks: dict[str, object] = {}
 
     def sync_radio_sinks() -> None:
-        live = {r["radio_id"] for r in manager.instructor_radios()}
-        for rid in list(sinks):
-            if rid not in live:
-                manager.unregister_audio_sink(rid, sinks.pop(rid))
-        for rid in live:
-            if rid not in sinks:
-                sink = _tagged_sink(audio_out, rid)
-                sinks[rid] = sink
-                manager.register_audio_sink(rid, sink)
+        _sync_sinks(manager, sinks, audio_out, manager.instructor_radios())
 
     sync_radio_sinks()
     ctx = InstructorContext(active_tx, sync_tasks)
@@ -579,6 +563,20 @@ def _tagged_sink(audio_out: asyncio.Queue, radio_id: str):
             pass
 
     return put
+
+
+def _sync_sinks(manager, sinks: dict[str, object], audio_out: asyncio.Queue, radios) -> None:
+    """Bring ``sinks`` in step with ``radios``: drop sinks for radios that are
+    gone and register a tagged sink for each new one. Shared by both roles."""
+    live = {r["radio_id"] for r in radios}
+    for rid in list(sinks):
+        if rid not in live:
+            manager.unregister_audio_sink(rid, sinks.pop(rid))
+    for rid in live:
+        if rid not in sinks:
+            sink = _tagged_sink(audio_out, rid)
+            sinks[rid] = sink
+            manager.register_audio_sink(rid, sink)
 
 
 async def _pump_outbound(

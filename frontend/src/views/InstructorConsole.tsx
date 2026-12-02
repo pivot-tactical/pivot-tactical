@@ -7,7 +7,7 @@ import { InstrRadioCard } from "../components/InstrRadioCard";
 import type { ConnState } from "../components/ConnectionBanner";
 import { SevenSegmentClock } from "../components/SevenSegmentClock";
 import { netKey, snapToGrid } from "../freq";
-import type { EventRow, LogEntry, NetScenario, RadioState, SessionLogMarker, SessionSummary, Terminal } from "../types";
+import type { EventRow, LogEntry, NetScenario, RadioState, RxLevels, SessionLogMarker, SessionSummary, Terminal } from "../types";
 import { PivotSocket } from "../ws";
 import { AudioControls, useMicState } from "../components/AudioControls";
 import { PttShortcuts } from "../components/PttShortcuts";
@@ -362,10 +362,6 @@ export function InstructorConsole({
 function scenarioFor(netScenarios: NetScenario[], hz: number): NetScenario | undefined {
   return netScenarios.find((s) => netKey(s.freq_hz) === netKey(hz));
 }
-
-// The per-radio receive levels live in a ref shared with the socket's audio
-// handler; the meters poll and decay it at animation rate without re-renders.
-type RxLevels = { current: Record<string, number> };
 
 interface RadiosTabProps {
   connected: boolean;

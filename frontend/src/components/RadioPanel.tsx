@@ -5,7 +5,7 @@ import { METER_DECAY, SignalMeter } from "./SignalMeter";
 import { VolumeSlider } from "./VolumeSlider";
 import { AudioIO, loadVolume, saveVolume } from "../audio";
 import { formatMHz, regionFor, snapToGrid, steppedFrom } from "../freq";
-import type { RadioMode, TxPhase } from "../types";
+import type { RadioMode, RxLevels, TxPhase } from "../types";
 import { PivotSocket } from "../ws";
 
 export interface TraineeRadio {
@@ -15,10 +15,6 @@ export interface TraineeRadio {
   freqHz: number;
   mode: RadioMode;
 }
-
-// The per-radio receive levels live in a ref shared with the socket's audio
-// handler; the meters poll and decay it at animation rate without re-renders.
-export type RxLevels = { current: Record<string, number> };
 
 export function RadioPanel({
   radio,

@@ -3,6 +3,10 @@
 export type RadioMode = "Plain" | "Cypher";
 export type Role = "trainee" | "instructor";
 
+// The per-radio receive levels live in a ref shared with the socket's audio
+// handler; the meters poll and decay it at animation rate without re-renders.
+export type RxLevels = { current: Record<string, number> };
+
 export interface LoginResponse {
   role: Role;
   token?: string | null;
