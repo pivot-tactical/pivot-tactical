@@ -77,6 +77,8 @@ installer, remove PIVOT through Windows' installed-apps list (or its Start-menu
 uninstaller). If you ran the Linux `install.sh`, run
 `sudo ./PIVOT-Tactical/uninstall.sh` from the extracted archive to remove the
 service and the program; add `--purge` to delete the data folder as well.
+To upgrade the Linux service by hand, run the newer archive's `install.sh`; it
+keeps your data.
 
 ## Using PIVOT
 
