@@ -37,12 +37,27 @@ if ! id -u "${RUN_USER}" >/dev/null 2>&1; then
   useradd --system --home-dir "${DATA_DIR}" --shell /usr/sbin/nologin "${RUN_USER}"
 fi
 
+# Builds before v1.1.4 ignored PIVOT_DATA_DIR and kept their data in
+# ${INSTALL_DIR}/data. Move it to ${DATA_DIR} once, before the rsync --delete
+# below would wipe it. Never overwrite data already in ${DATA_DIR}.
+LEGACY_DATA="${INSTALL_DIR}/data"
+if [[ -f "${LEGACY_DATA}/pivot.db" && ! -e "${DATA_DIR}/pivot.db" ]]; then
+  echo "==> Moving existing data from ${LEGACY_DATA} to ${DATA_DIR}"
+  systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+  mkdir -p "${DATA_DIR}"
+  cp -a "${LEGACY_DATA}/." "${DATA_DIR}/"
+  rm -rf "${LEGACY_DATA}"
+elif [[ -d "${LEGACY_DATA}" ]]; then
+  echo "WARNING: ${LEGACY_DATA} exists but ${DATA_DIR} already has data;" >&2
+  echo "         leaving both alone. Merge them by hand if needed." >&2
+fi
+
 echo "==> Installing application to ${INSTALL_DIR}"
 mkdir -p "${INSTALL_DIR}"
 # Mirror the bundle into place; --delete keeps upgrades clean. Exclude the data
 # dir in case someone extracted on top of it.
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --delete --exclude 'install.sh' --exclude 'uninstall.sh' \
+  rsync -a --delete --exclude 'install.sh' --exclude 'uninstall.sh' --exclude 'data/' \
     "${SRC_DIR}/" "${INSTALL_DIR}/"
 else
   cp -a "${SRC_DIR}/." "${INSTALL_DIR}/"
