@@ -74,6 +74,22 @@ def test_settings_from_args_frozen_explicit_data_dir_wins(monkeypatch, tmp_path)
     assert settings.data_dir == custom
 
 
+def test_settings_from_args_frozen_env_dirs_win(monkeypatch, tmp_path):
+    """PIVOT_DATA_DIR / PIVOT_VERSIONS_DIR (the Linux systemd unit) override the
+    frozen install-root defaults."""
+    fake_exe = tmp_path / "PIVOT-Tactical.exe"
+    fake_exe.touch()
+    monkeypatch.setattr(entry.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(entry.sys, "executable", str(fake_exe))
+    monkeypatch.setenv("PIVOT_DATA_DIR", str(tmp_path / "var_data"))
+    monkeypatch.setenv("PIVOT_VERSIONS_DIR", str(tmp_path / "var_versions"))
+
+    settings = entry._settings_from_args(entry._parse_args([]))
+
+    assert settings.data_dir == tmp_path / "var_data"
+    assert settings.versions_dir == tmp_path / "var_versions"
+
+
 def test_relaunch_after_brings_app_back_even_if_apply_fails(monkeypatch, tmp_path):
     """The detached relauncher must wait, then start the app — and still start it
     if applying a staged update raises — while logging to a file rather than a
