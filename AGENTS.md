@@ -12,7 +12,7 @@ A pull request that never touched a dependency can still fail this check: it mea
 ### When the scan fails
 
 1. **Investigate every finding.** Record the package, the installed version, the advisory ID and severity, the first fixed version, whether it is a direct or a transitive dependency, and whether it ships at runtime or is dev/build tooling only.
-2. **Fix it where you can without changing functionality.** Upgrade within the existing semver range, bump the direct dependency that pulls it in, or force a patched transitive version with `overrides` (npm) / `pnpm.overrides` (pnpm). Then run this repo's full checks (`pytest` in `server/`; for frontend dependencies also `npm run build` and the frontend tests in `frontend/`) and confirm behaviour is unchanged. Put the fix in its own commit and say in the pull request what was fixed and how.
+2. **Fix it where you can without changing functionality.** Upgrade within the existing semver range, bump the direct dependency that pulls it in, or force a patched transitive version: `overrides` in `frontend/package.json` for npm, or a minimum-version floor in `server/requirements.txt` / `server/requirements-dev.txt` for Python (see the existing "security floors" entries there). Then run this repo's full checks (`pytest` and `ruff check pivot` in `server/`; for frontend dependencies also `npm run build` and `npm test` in `frontend/`) and confirm behaviour is unchanged. Put the fix in its own commit and say in the pull request what was fixed and how.
 3. **Otherwise, stop and flag it to the user for a decision.** That covers: no fixed version exists; the fix needs a major/breaking upgrade; or the fix needs changes beyond the dependency bump. Leave the check red. Report the advisory ID and severity, what is affected and whether the vulnerable code is reachable in this project, and the options (wait for a fix, take the breaking upgrade, replace the package, or accept the risk for now).
 
 ### The allowlist (`osv-scanner.toml`) is the user's decision, never yours
@@ -65,12 +65,12 @@ Each tool has a way to mute a finding:
 List the open pull requests and check whether one already touches the file or
 symbol you are about to change. If it does, work on something else.
 
-Several agents run against this repository independently and cannot see each
-other's work, so they converge on the same target often. One review across these
+Several agents work on this repository independently and cannot see each
+other's work, so they often pick the same target. One review across these
 repositories found three byte-identical pull requests renaming a single import,
 three separate attempts at splitting one function, and three sets of tests for
-one endpoint — eleven of the thirty rejected pull requests were duplicates of
-another open one.
+one endpoint. Eleven of the thirty rejected pull requests duplicated another
+open one.
 
 ## Reporting "no change needed"
 

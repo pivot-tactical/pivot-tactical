@@ -1,19 +1,18 @@
 # PIVOT — Procedural Interactive Voice Operations Trainer (Tactical)
 
-A self-hosted, **LAN-only** application that simulates VHF/UHF/HF radio voice
-communications for training military and emergency-services personnel in voice
-procedure, net discipline, prowords and tactical message formats (SITREP,
-SALUTE, MEDEVAC, …) — **without real radio equipment or live spectrum**.
+A self-hosted, LAN-only application that simulates HF/VHF/UHF radio voice
+communications. It is used to train military and emergency-services personnel in
+voice procedure, net discipline, prowords and tactical message formats (SITREP,
+SALUTE, MEDEVAC, …) without real radio equipment or live spectrum.
 
-One person runs the **headless server** and acts as the **instructor**,
-controlling the exercise from a **web browser** (protected by a password).
-Trainees connect from any device with a browser over the local network — nothing
-to install on either side. Radios tune freely across the whole HF/VHF/UHF range;
-nets are _emergent_ (anyone on the same frequency is on the same net, exactly
-like real radios), and tuning upward audibly cleans up from noisy low HF to
-near-clean UHF.
+One person runs the headless server and acts as the instructor, controlling the
+exercise from a password-protected page in a web browser. Trainees connect from
+any device with a browser on the local network; nothing needs installing on
+their side. Radios tune freely across HF, VHF and UHF. Nets are emergent: anyone
+on the same frequency is on the same net, as with real radios. Tuning upward
+cleans the audio up, from noisy low HF to near-clean UHF.
 
-Licensed under **Apache-2.0**.
+Licensed under Apache-2.0.
 
 > **Status:** PIVOT is in active development. Prebuilt downloads are published on
 > the [Releases](../../releases) page.
@@ -22,8 +21,7 @@ Licensed under **Apache-2.0**.
 
 ## Quickstart
 
-PIVOT is a single self-contained download — no external dependencies, and
-nothing for trainees to set up.
+PIVOT is a single self-contained download with no external dependencies.
 
 Downloads have stable, version-agnostic names, so the same link always fetches
 the newest build (the version is in the release notes and shown in-app).
@@ -70,18 +68,23 @@ Linux Mint 21+, Pop!\_OS and similar.
 - Trainees enter a callsign. The instructor chooses **Log in as instructor** and
   enters the password (default `instructor` on first run — change it in Settings).
 
-Your database, recordings and settings live in a data folder **next to** the
-program (or in `/var/lib/pivot-tactical` for the Linux service) and survive every update and rollback.
+Your database, recordings and settings live in a `data` folder next to the
+program (or in `/var/lib/pivot-tactical` for the Linux service) and survive
+updates and rollbacks.
 
-To uninstall the portable version, just delete the folder — it leaves no system services behind. If you used the Windows installer or the Linux `install.sh` script, you must use their provided uninstallers to properly clean up the systemd services and shortcuts.
+To uninstall the portable version, delete its folder. If you used the Windows
+installer, remove PIVOT through Windows' installed-apps list (or its Start-menu
+uninstaller). If you ran the Linux `install.sh`, run
+`sudo ./PIVOT-Tactical/uninstall.sh` from the extracted archive to remove the
+service and the program; add `--purge` to delete the data folder as well.
 
 ## Using PIVOT
 
 **Instructor (browser, password-protected).** Start a session, then operate one
 or more radios on chosen frequencies, key up with the **PTT** button or its
 keyboard shortcut, and toggle each radio between **Plain** and **Cypher**. A
-**running log of events** shows every transmission live with its transcript and a play
-button for the audio. Controls let you worsen or improve band conditions, inject
+live event log shows every transmission with its transcript and a play button
+for the audio. Controls let you worsen or improve band conditions, inject
 noise or jamming on a frequency or span, watch every connected terminal
 (callsign, frequency, mode, status), kick a terminal, change settings, and change
 the instructor password. Everything transmitted on the net is recorded and
@@ -91,16 +94,15 @@ transcribed.
 frequency to 100 Hz — `5.687`, `11.235` — or step up/down: 1 kHz on HF, 12.5 kHz
 on VHF/UHF), choose Plain or Cypher, and **hold PTT** to transmit.
 A live ops-room clock shows the configured time zone. Trainees only operate their
-own radios — no settings, no logs. Whether anyone hears you depends on who else
-is tuned to your frequency and their crypto mode — just like a real radio.
+own radios; they have no access to settings or logs. Whether anyone hears you
+depends on who else is tuned to your frequency and on their crypto mode.
 
 **Add Radio** gives a trainee another radio on the same screen, each tuning,
 transmitting and listening on its own frequency, and **✕** puts one away again.
 With several nets open the noise floors stack up, so each radio also has a
 **Focus** button: click it to mute every other radio while you read that one, and
-click it again to bring them back. (The instructor doesn't need Focus — an
-instructor radio can drop the channel noise from its own receive with
-**RX Noise**.)
+click it again to bring them back. Instructor radios have no Focus button;
+instead, **RX Noise** drops the channel noise from that radio's receive.
 
 **Audio readiness.** Both radio screens show microphone status, a microphone
 selector and an input-level meter. Choose a device, click **Test microphone**,
@@ -181,35 +183,37 @@ pip install -e "./server[audio,transcription,dev]"
 python -m pivot                                    # then open the printed address
 ```
 
-Tests: `pytest` in `server/`, and `npm test` in `frontend/`. The `audio` and
-`transcription` extras pull in aiortc/PyAV and faster-whisper; the test suite
-runs without them.
+Tests: `pytest` in `server/` and `npm test` in `frontend/`. Lint with
+`ruff check server/pivot`. The `audio` and `transcription` extras pull in
+aiortc/PyAV and faster-whisper; the test suite runs without them. Without the
+`transcription` extra, transmissions are recorded but not transcribed.
 
 ## How it works
 
-- **Per-listener audio.** A single transmission can sound different to different
-  receivers on the same frequency — clear voice, an encrypted hash, or a garbled
-  collision — so the server renders audio for each listener and delivers it over
-  WebRTC straight to the browser.
+- **Per-listener audio.** One transmission can sound different to different
+  receivers on the same frequency (clear voice, encrypted hash, or a garbled
+  collision), so the server renders audio separately for each listener. Voice
+  travels between browser and server as 16 kHz mono PCM over the same WebSocket
+  that carries radio state. A WebRTC/Opus transport (`server/pivot/audio/router.py`)
+  is scaffolded but not yet in use; see [`ROADMAP.md`](ROADMAP.md).
 - **Continuous band model.** One processing chain whose noise and fading vary
   continuously with frequency (worst at low HF, near-clean at UHF), plus per-net
   instructor noise control (interference or cleanup per channel) and jamming.
 - **Per-radio crypto.** Plain/Cypher is a property of each radio, persists across
   retuning, and never auto-resets. A cypher-capable set decodes plain too; only a
   plain receiver hearing a cypher transmission gets the undecodable hash.
-  Cypher-to-cypher voice is **digital** (MELP-style vocoder, AN/PRC-160
-  baseline): noticeably cleaner than analog on a noisy channel and readable a
-  few dB further into the noise — but past its cliff it fails digitally,
-  clipping out and garbling ("Donald Duck") instead of fading into hiss, and
-  jamming still defeats it.
+  Cypher-to-cypher voice is digital (MELP-style vocoder, AN/PRC-160
+  baseline). It is cleaner than analog on a noisy channel and stays readable a
+  few dB further into the noise, but past that point it clips out and garbles
+  ("Donald Duck") instead of fading into hiss. Jamming still defeats it.
 
 ---
 
 ## Licensing & open-source compliance
 
-PIVOT is released under the **Apache License 2.0** (see [`LICENSE`](LICENSE)). A
-core project requirement is that the project licence does not contravene any
-upstream dependency licence; the dependency licences ship with every download.
+PIVOT is released under the Apache License 2.0 (see [`LICENSE`](LICENSE)). The
+project licence must not conflict with any dependency's licence, and the
+dependency licences ship with every download.
 
 - [`NOTICE`](NOTICE) — attribution for Apache-2.0 and bundled components.
 - [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md) — full dependency licence
