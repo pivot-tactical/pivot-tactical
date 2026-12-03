@@ -38,7 +38,7 @@ step with `server/requirements.txt` and `frontend/package.json`.
 | libsndfile (native, via soundfile) | 1.2.x | LGPL-2.1 | Weak copyleft | Dynamic link — replaceable |
 | SQLAlchemy | 2.x | MIT | Permissive | Attribution |
 | pydantic / pydantic-settings | 2.x | MIT | Permissive | Attribution |
-| cryptography (Ed25519 update verification) | ≥ 50 | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
+| cryptography (Ed25519 update verification, self-signed TLS certificate) | ≥ 50 | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
 | websockets | ≥ 12 | BSD-3-Clause | Permissive | Attribution |
 | python-multipart | 0.0.x | Apache-2.0 | Permissive | Attribution |
 | React / React DOM | 18.x | MIT | Permissive | Attribution |

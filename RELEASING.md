@@ -18,9 +18,9 @@ ever go up). All of this uses permissively licensed code (see
    names don't include the version, so `releases/latest/download/<name>` is a
    stable URL; the version lives in the tag, the release notes and the embedded
    build info.
-2. Every published asset gets a `.sha256` (integrity) and a `.sig` (base64
-   Ed25519 signature) sidecar, signed with the project's private key
-   (`packaging/sign_appcast.py sign`).
+2. Each portable archive gets a `.sha256` sidecar, and every published asset
+   (archives and installer) gets a `.sig` sidecar: a base64 Ed25519 signature
+   made with the project's private key (`packaging/sign_appcast.py sign`).
 3. In the running app, **Settings → Updates** shows the channel-filtered list.
    **Download & install** (or auto-update) downloads the archive, checks its
    SHA-256 and its Ed25519 signature against the public key embedded in the
