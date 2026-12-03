@@ -185,7 +185,9 @@ python -m pivot                                    # then open the printed addre
 
 Tests: `pytest` in `server/` and `npm test` in `frontend/`. Lint with
 `ruff check server/pivot`. The `audio` and `transcription` extras pull in
-aiortc/PyAV and faster-whisper; the test suite runs without them. Without the
+aiortc/PyAV and faster-whisper; the test suite runs without them. Release builds
+leave out PyAV and aiortc for licensing reasons (see
+[`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md)). Without the
 `transcription` extra, transmissions are recorded but not transcribed.
 
 ## How it works

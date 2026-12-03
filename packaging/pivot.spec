@@ -7,8 +7,11 @@
 # Built in --onedir mode so the one LGPL component, libsndfile (LGPL-2.1, via
 # soundfile), stays a separate, replaceable shared library — satisfying the LGPL
 # relink obligation (§13.4, see REBUILD-LGPL.md). The server is headless, so no
-# Qt/PySide6 is bundled. Explicit hidden imports cover faster-whisper,
-# CTranslate2, PyAV (av) and aiortc native deps (§9.1, §10 risk register). The
+# Qt/PySide6 is bundled. Explicit hidden imports cover faster-whisper and
+# CTranslate2 native deps (§9.1, §10 risk register). PyAV is NOT bundled: its
+# wheels ship FFmpeg linked against GPL libx264/libx265, so the build action
+# uninstalls it and packaging/stubs/av stands in for faster-whisper's unused
+# `import av` (see the stub's docstring). The
 # built React frontend (frontend/dist) and the legal files are bundled as data
 # (at the bundle root, found via sys._MEIPASS) so all attribution travels with
 # the binary (§13.8).
@@ -26,7 +29,7 @@ SERVER = REPO / "server"
 FRONTEND_DIST = REPO / "frontend" / "dist"
 
 hidden = []
-for pkg in ("faster_whisper", "ctranslate2", "av", "aiortc", "av.audio", "scipy.signal"):
+for pkg in ("faster_whisper", "ctranslate2", "scipy.signal"):
     hidden += collect_submodules(pkg)
 
 # The CI-generated build info (prerelease version / git SHA / date) is imported
@@ -37,7 +40,7 @@ if (SERVER / "pivot" / "_buildinfo.py").exists():
     hidden.append("pivot._buildinfo")
 
 binaries = []
-for pkg in ("av", "ctranslate2", "aiortc"):
+for pkg in ("ctranslate2",):
     binaries += collect_dynamic_libs(pkg)
 
 datas = [
@@ -53,7 +56,7 @@ datas = [
 # Each runtime package's dist-info folder carries its own LICENSE file(s), so
 # copying the metadata ships every component's full licence text.
 RUNTIME_DISTS = (
-    "aiortc", "av", "ctranslate2", "cryptography", "fastapi", "faster-whisper",
+    "ctranslate2", "cryptography", "fastapi", "faster-whisper",
     "numpy", "pydantic", "pydantic-settings", "python-multipart", "scipy",
     "soundfile", "sqlalchemy", "starlette", "uvicorn", "websockets",
 )
@@ -73,7 +76,7 @@ if FRONTEND_DIST.is_dir():
 
 a = Analysis(
     [str(SERVER / "pivot" / "__main__.py")],
-    pathex=[str(SERVER)],
+    pathex=[str(REPO / "packaging" / "stubs"), str(SERVER)],
     binaries=binaries,
     datas=datas,
     hiddenimports=hidden,
@@ -82,6 +85,15 @@ a = Analysis(
     excludes=["tkinter", "matplotlib", "pytest"],
     noarchive=False,
 )
+
+# Licence guard: fail the build if FFmpeg or a GPL codec slipped back in (e.g.
+# PyAV reinstalled, or the stub dropped from pathex).
+_FORBIDDEN = ("avcodec", "avformat", "avutil", "x264", "x265")
+_bundled = [dest for dest, *_ in list(a.binaries) + list(a.datas)]
+_bad = [d for d in _bundled if any(f in Path(d).name.lower() for f in _FORBIDDEN)]
+if _bad:
+    raise SystemExit(f"FFmpeg/GPL codec libraries in the bundle: {_bad}")
+
 pyz = PYZ(a.pure)
 
 exe = EXE(

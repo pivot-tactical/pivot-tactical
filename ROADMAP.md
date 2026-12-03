@@ -100,6 +100,8 @@ update/downgrade/rollback/offline-import (#22–#24), and the licence policy
 ## Notable follow-ups
 
 - WebRTC media end-to-end (browser ↔ aiortc) and Opus encode tuning (§6.3).
+  aiortc needs PyAV, which release builds leave out because its wheels bundle
+  GPL codecs; shipping this needs PyAV built against an LGPL-only FFmpeg.
 - Rotating-file logging configuration and audio-router log (§8.6).
 - Streaming (block-based) DSP filters for the live path; the offline/whole-buffer
   chain is shared today (§4, §8.1).

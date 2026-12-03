@@ -25,8 +25,6 @@ step with `server/requirements.txt` and `frontend/package.json`.
 
 | Component | Version (pin) | Licence | Type | Obligation |
 |-----------|---------------|---------|------|------------|
-| aiortc | 1.x | BSD-3-Clause | Permissive | Attribution |
-| PyAV (`av`) | 12.x | BSD-3-Clause | Permissive | Attribution |
 | faster-whisper | 1.x | MIT | Permissive | Attribution |
 | CTranslate2 | 4.x | MIT | Permissive | Attribution |
 | FastAPI | 0.11x | MIT | Permissive | Attribution |
@@ -42,6 +40,13 @@ step with `server/requirements.txt` and `frontend/package.json`.
 | websockets | ≥ 12 | BSD-3-Clause | Permissive | Attribution |
 | python-multipart | 0.0.x | Apache-2.0 | Permissive | Attribution |
 | React / React DOM | 18.x | MIT | Permissive | Attribution |
+
+> **No FFmpeg:** faster-whisper depends on PyAV, but the published PyAV wheels
+> bundle FFmpeg linked against GPL-2.0+ libx264/libx265. The release build
+> uninstalls PyAV and bundles a stub in its place (`packaging/stubs/av`); PIVOT
+> passes audio to faster-whisper as numpy arrays, so PyAV is never called. The
+> PyInstaller spec fails the build if any FFmpeg or x264/x265 library is bundled.
+> aiortc (WebRTC) is not shipped either.
 
 > **Updates are self-contained:** the in-app updater downloads a release archive,
 > verifies its SHA-256 and its Ed25519 signature (via `cryptography`) against the

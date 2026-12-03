@@ -17,10 +17,6 @@ numpy>=1.26               # BSD-3-Clause
 scipy>=1.11               # BSD-3-Clause
 soundfile>=0.12           # BSD-3-Clause (native libsndfile is LGPL-2.1, dynamically linked)
 
-# --- Voice transport (permissive) ---
-aiortc>=1.6               # BSD-3-Clause
-av>=12.0                  # BSD-3-Clause (PyAV; bundles ffmpeg/libopus/libvpx/libsrtp)
-
 # --- Transcription (permissive) ---
 faster-whisper>=1.0       # MIT (CTranslate2 backend is MIT)
 
