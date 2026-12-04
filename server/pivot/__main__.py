@@ -122,9 +122,14 @@ def _settings_from_args(args: argparse.Namespace) -> Settings:
         # versions. install_root() resolves this however we were launched.
         from pivot.runtime.lifecycle import install_root
 
+        # PIVOT_DATA_DIR / PIVOT_VERSIONS_DIR (set by the Linux systemd unit)
+        # still win: init kwargs outrank env vars in pydantic-settings, so only
+        # fill in the install-root default when the env var is absent.
         root = install_root()
-        overrides.setdefault("data_dir", root / "data")
-        overrides.setdefault("versions_dir", root / "versions")
+        if not os.environ.get("PIVOT_DATA_DIR"):
+            overrides.setdefault("data_dir", root / "data")
+        if not os.environ.get("PIVOT_VERSIONS_DIR"):
+            overrides.setdefault("versions_dir", root / "versions")
     return Settings(**overrides)
 
 

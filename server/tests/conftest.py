@@ -26,3 +26,17 @@ def database(settings: Settings) -> Database:
     db = Database(settings.db_path)
     db.initialise()
     return db
+
+
+@pytest.fixture(autouse=True)
+def _no_real_transcription_worker(monkeypatch):
+    """Never start the real Whisper worker from create_app() in tests.
+
+    CI installs only the base deps, so there faster-whisper is absent and the
+    worker never starts. On a machine with the `transcription` extra it would
+    start, load a Whisper model, and transcribe test audio in the background,
+    overwriting transcriptions that tests seed (test_edit_transcription_over_rest
+    failed that way). The worker itself is covered by tests that build it
+    directly; _maybe_start_transcription is tested by calling it directly.
+    """
+    monkeypatch.setattr("pivot.api.app._maybe_start_transcription", lambda *a, **k: None)

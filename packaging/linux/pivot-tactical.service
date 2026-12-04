@@ -11,16 +11,17 @@ Wants=network-online.target
 Type=simple
 User=pivot
 Group=pivot
-# Data (DB, recordings, logs) and retained versions live outside the install
-# dir so an update swap never touches them.
+# Data (DB, recordings, logs) lives outside the install dir so updates never
+# touch it.
 Environment=PIVOT_DATA_DIR=/var/lib/pivot-tactical
-Environment=PIVOT_VERSIONS_DIR=/var/lib/pivot-tactical/versions
-# Out-of-band update apply: swap any staged update into place while stopped,
-# then start the (now updated) binary — mirrors WinSparkle's close/swap/relaunch
-# on Windows (spec §3.7.5). The install dir is owned by the pivot user so this
-# self-update needs no root.
-ExecStartPre=/opt/pivot-tactical/PIVOT-Tactical --apply-staged
-ExecStart=/opt/pivot-tactical/PIVOT-Tactical --no-tray
+# Side-by-side versions (spec §3.7.5): each version is in
+# /opt/pivot-tactical/versions/app-<ver>/ and `current` links to the active one.
+# Before starting, --apply-staged re-points `current` at any update the app
+# downloaded; systemd then resolves ExecStart through the new link. The install
+# dir is owned by the pivot user so this needs no root.
+WorkingDirectory=/opt/pivot-tactical
+ExecStartPre=/opt/pivot-tactical/versions/current/PIVOT-Tactical --apply-staged
+ExecStart=/opt/pivot-tactical/versions/current/PIVOT-Tactical --no-tray
 # Always relaunch on exit (except an explicit `systemctl stop`), so a
 # browser-initiated restart comes straight back — and ExecStartPre applies any
 # staged update on the way up. `systemctl stop` still stops cleanly.
