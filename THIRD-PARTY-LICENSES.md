@@ -53,6 +53,33 @@ step with `server/requirements.txt` and `frontend/package.json`.
 > public key embedded in the app, and stages it for the next restart — the same
 > on Windows and Linux. No third-party update engine is bundled.
 
+### Indirect runtime packages
+
+These come in through the packages above (mostly faster-whisper and the web
+stack) and are bundled too. All are permissive apart from tqdm.
+
+| Component | Licence | Pulled in by |
+|-----------|---------|--------------|
+| huggingface-hub, hf-xet | Apache-2.0 | faster-whisper (model download) |
+| tokenizers | Apache-2.0 | faster-whisper |
+| onnxruntime | MIT (bundles third-party code; see its `ThirdPartyNotices.txt`) | faster-whisper (voice-activity filter) |
+| tqdm | MPL-2.0 AND MIT | faster-whisper, huggingface-hub |
+| fsspec, filelock | BSD-3-Clause / MIT | huggingface-hub |
+| httpx2, httpcore2 | BSD-3-Clause | huggingface-hub, FastAPI |
+| PyYAML, packaging | MIT / Apache-2.0 OR BSD-2-Clause | huggingface-hub, CTranslate2, onnxruntime |
+| opentelemetry-api | Apache-2.0 | FastAPI |
+| truststore | MIT | httpx2 |
+| anyio, idna, h11, click | MIT / BSD-3-Clause | Starlette, Uvicorn, httpx2 |
+| colorama | BSD-3-Clause | click (Windows only) |
+| httptools, uvloop, watchfiles, python-dotenv | MIT / BSD-3-Clause | `uvicorn[standard]` (uvloop is Linux-only) |
+| pydantic-core, annotated-types, annotated-doc, typing-inspection, typing-extensions | MIT / PSF-2.0 | pydantic, FastAPI |
+| cffi, pycparser | MIT-0 / BSD-3-Clause | soundfile, cryptography |
+
+> **tqdm (MPL-2.0):** MPL-2.0 is file-level weak copyleft. PIVOT ships tqdm
+> unmodified; its licence text is in its `dist-info` folder, and its source is
+> at <https://github.com/tqdm/tqdm>. If PIVOT ever modifies tqdm's files, those
+> changes must be published under MPL-2.0.
+
 ## Build-tooling inventory (not linked into the distributed binary)
 
 | Component | Licence | Note |
@@ -78,8 +105,11 @@ first run or bundled; no model-weight licence conflict exists (spec §13.3).
 texts:
 
 - each runtime Python package's `*.dist-info` folder, which holds that
-  package's own licence files (the list is `RUNTIME_DISTS` in the spec; add new
-  runtime dependencies to it);
+  package's own licence files (the lists are `RUNTIME_DISTS` and
+  `TRANSITIVE_DISTS` in the spec; add new runtime dependencies to them);
 - `licenses/LGPL-2.1.txt`, the LGPL-2.1 text for libsndfile, which soundfile
   doesn't ship itself;
+- `licenses/Apache-2.0.txt`, for tokenizers, whose wheel has no licence file;
+- onnxruntime's `LICENSE` and `ThirdPartyNotices.txt`, under
+  `licenses/onnxruntime/`;
 - React and React DOM's `LICENSE` files, under `licenses/react*/`.

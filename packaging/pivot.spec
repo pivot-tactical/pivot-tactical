@@ -49,7 +49,8 @@ datas = [
     (str(REPO / "NOTICE"), "."),
     (str(REPO / "THIRD-PARTY-LICENSES.md"), "."),
     (str(REPO / "REBUILD-LGPL.md"), "."),
-    # Full licence texts that no package ships for us (LGPL-2.1 for libsndfile).
+    # Full licence texts that no package ships for us (LGPL-2.1 for libsndfile,
+    # Apache-2.0 for tokenizers).
     (str(REPO / "licenses"), "licenses"),
 ]
 
@@ -62,6 +63,35 @@ RUNTIME_DISTS = (
 )
 for dist in RUNTIME_DISTS:
     datas += copy_metadata(dist)
+
+# Indirect runtime packages (pulled in by faster-whisper and the web stack) also
+# end up in the bundle, so ship their dist-info licence files too. Which ones
+# are installed differs a little by platform (uvloop is Linux-only, for one),
+# so a missing one is skipped with a warning instead of failing the build.
+TRANSITIVE_DISTS = (
+    "annotated-doc", "annotated-types", "anyio", "cffi", "click", "filelock",
+    "fsspec", "h11", "hf-xet", "httpcore2", "httptools", "httpx2",
+    "huggingface-hub", "idna", "onnxruntime", "opentelemetry-api", "packaging",
+    "pycparser", "pydantic-core", "python-dotenv", "PyYAML", "tokenizers", "tqdm",
+    "truststore", "typing-extensions", "typing-inspection", "uvloop", "watchfiles",
+    "colorama",
+)
+for dist in TRANSITIVE_DISTS:
+    try:
+        datas += copy_metadata(dist)
+    except Exception as exc:  # not installed on this platform
+        print(f"pivot.spec: no metadata for {dist} ({exc}); skipping")
+
+# onnxruntime keeps its LICENSE and third-party notices in the package folder,
+# not in its dist-info, and PyInstaller's hook doesn't collect them.
+import importlib.util as _ilu  # noqa: E402
+
+_ort = _ilu.find_spec("onnxruntime")
+if _ort is not None and _ort.submodule_search_locations:
+    _ort_dir = Path(next(iter(_ort.submodule_search_locations)))
+    for _name in ("LICENSE", "ThirdPartyNotices.txt"):
+        if (_ort_dir / _name).is_file():
+            datas.append((str(_ort_dir / _name), "licenses/onnxruntime"))
 
 # React's MIT licence, from the frontend install used for the build.
 for pkg in ("react", "react-dom"):
