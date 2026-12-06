@@ -52,6 +52,9 @@ _DEFAULT_RADIO_LABEL = re.compile(r"^Radio \d+$")
 # the trainee adds takes the next free slot as "<trainee_id>#<slot>". Capped at
 # the number of numpad PTT hotkeys the radio view offers.
 MAX_TRAINEE_RADIOS = 9
+# Browser ids are 36-char UUIDs; the cap leaves room for the "#N" slot suffix
+# within the 255-byte audio-frame tag.
+MAX_TRAINEE_ID_LENGTH = 64
 
 
 def trainee_radio_id(trainee_id: str, slot: int) -> str:
@@ -299,9 +302,17 @@ class SessionManager:
         remove), an instructor radio id, a slot radio id (``…#N``), or the id
         of a live radio owned by another terminal. Browser-generated ids are
         UUIDs, so no legitimate terminal is affected.
+
+        It must also be short printable ASCII: the id is the radio id that tags
+        every outbound audio frame (``[1-byte length][ascii id]``, see
+        ``api/ws.py: _tagged_sink``). An id that cannot be tagged would fail the
+        socket after the terminal was registered, before its cleanup is armed,
+        leaving a ghost terminal and a leaked broadcast queue behind.
         """
         if (
             not trainee_id
+            or len(trainee_id) > MAX_TRAINEE_ID_LENGTH
+            or not (trainee_id.isascii() and trainee_id.isprintable())
             or trainee_id == INSTRUCTOR_OWNER
             or trainee_id.startswith("instr-")
             or "#" in trainee_id

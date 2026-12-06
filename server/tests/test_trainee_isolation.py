@@ -58,6 +58,29 @@ def test_rest_login_rejects_aliasing_trainee_id(client, bad_id):
     assert r.status_code == 400
 
 
+@pytest.mark.parametrize("bad_id", ["\u00e9", "a" * 65, "tab\there"])
+def test_rest_login_rejects_untaggable_trainee_id(client, bad_id):
+    r = client.post("/api/login", json={"name": "EVE", "trainee_id": bad_id})
+    assert r.status_code == 400
+    assert bad_id not in client.app.state.manager.terminals
+
+
+@pytest.mark.parametrize("bad_id", ["%C3%A9", "a" * 300])
+def test_ws_untaggable_trainee_id_leaves_no_ghost_terminal(client, bad_id):
+    # An id that cannot tag audio frames (non-ASCII, or too long for the
+    # 1-byte length prefix) is refused at login, before anything is
+    # registered, rather than failing after the terminal and its broadcast
+    # queue exist and leaking both.
+    manager = client.app.state.manager
+    subscribers = len(manager._subscribers)
+    with client.websocket_connect(f"/ws?name=EVE&trainee_id={bad_id}") as wsconn:
+        assert wsconn.receive_json()["type"] == "error"
+        with pytest.raises(WebSocketDisconnect):
+            wsconn.receive_json()
+    assert manager.terminals == {}
+    assert len(manager._subscribers) == subscribers
+
+
 def test_login_cannot_take_over_another_terminals_slot_radio(client):
     manager = client.app.state.manager
     manager.login("VICTIM", "victim")
