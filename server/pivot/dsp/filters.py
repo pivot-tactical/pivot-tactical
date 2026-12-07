@@ -72,7 +72,48 @@ def _safe_filtfilt(sos: np.ndarray, x: np.ndarray) -> np.ndarray:
     padlen = 3 * (2 * sos.shape[0] + 1)
     if x.size <= padlen:
         return signal.sosfilt(sos, x).astype(np.float32, copy=False)
-    return signal.sosfiltfilt(sos, x).astype(np.float32, copy=False)
+    if np.ndim(x) != 1:
+        return signal.sosfiltfilt(sos, x).astype(np.float32, copy=False)
+    return _sosfiltfilt_1d(sos, x).astype(np.float32, copy=False)
+
+
+@lru_cache(maxsize=128)
+def _filtfilt_state(dtype: str, shape: tuple[int, ...], raw: bytes) -> tuple[np.ndarray, int]:
+    """Steady-state initial conditions and edge length for one SOS filter.
+
+    ``scipy.signal.sosfiltfilt`` recomputes ``sosfilt_zi`` (a small linear
+    solve per section) on every call, which was about half the cost of each
+    20 ms frame's filtering. It depends only on the coefficients, so it is
+    computed once per distinct filter, keyed by the coefficient bytes.
+    """
+    sos = np.frombuffer(raw, dtype=dtype).reshape(shape)
+    zi = signal.sosfilt_zi(sos)
+    zi.setflags(write=False)
+    # Same edge as sosfiltfilt's default padlen (poles/zeros at the origin
+    # compensated for, as scipy does).
+    ntaps = 2 * shape[0] + 1
+    ntaps -= min(int((sos[:, 2] == 0).sum()), int((sos[:, 5] == 0).sum()))
+    return zi, 3 * ntaps
+
+
+def _sosfiltfilt_1d(sos: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """``scipy.signal.sosfiltfilt(sos, x)`` for 1-D ``x``, step for step
+    (odd extension, forward/backward ``sosfilt`` seeded from the steady state),
+    with the per-filter initial conditions cached. The output is identical."""
+    sos = np.asarray(sos)
+    x = np.asarray(x)
+    zi, edge = _filtfilt_state(sos.dtype.str, sos.shape, sos.tobytes())
+    if x.shape[0] <= edge:
+        # Unreachable from _safe_filtfilt's length guard; let scipy raise its
+        # own error rather than duplicate it.
+        return signal.sosfiltfilt(sos, x)
+    # Odd extension of ``edge`` samples at each end (scipy's odd_ext).
+    ext = np.concatenate(
+        (2 * x[0:1] - x[edge:0:-1], x, 2 * x[-1:] - x[-2 : -(edge + 2) : -1])
+    )
+    y, _ = signal.sosfilt(sos, ext, zi=zi * ext[0:1])
+    y, _ = signal.sosfilt(sos, y[::-1], zi=zi * y[-1:])
+    return y[::-1][edge:-edge]
 
 
 def rms(x: np.ndarray) -> float:
