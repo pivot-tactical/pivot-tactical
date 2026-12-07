@@ -298,3 +298,30 @@ def test_slow_random_bounds():
     assert not np.allclose(out, 0)
     assert np.max(out) < 10.0
     assert np.min(out) > -10.0
+
+
+@pytest.mark.parametrize(
+    ("order", "wn", "btype"),
+    [
+        (4, (0.0375, 0.375), "bandpass"),
+        (4, 0.15, "low"),
+        (4, 0.15, "high"),
+        (2, (0.1, 0.3), "bandstop"),
+        (3, 0.2, "low"),
+    ],
+)
+@pytest.mark.parametrize("length", [28, 320, 641, 16000])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_cached_filtfilt_matches_scipy_exactly(order, wn, btype, length, dtype):
+    """The cached-initial-condition filtfilt is bit-identical to scipy's."""
+    from scipy import signal as sp_signal
+
+    from pivot.dsp.filters import _sosfiltfilt_1d
+
+    sos = cached_butter(order, wn, btype=btype, output="sos")
+    x = np.random.default_rng(length).standard_normal(length).astype(dtype)
+    for _ in range(2):  # cold, then cached state
+        expected = sp_signal.sosfiltfilt(sos, x)
+        got = _sosfiltfilt_1d(sos, x)
+        assert got.dtype == expected.dtype
+        np.testing.assert_array_equal(got, expected)
