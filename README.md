@@ -77,6 +77,8 @@ installer, remove PIVOT through Windows' installed-apps list (or its Start-menu
 uninstaller). If you ran the Linux `install.sh`, run
 `sudo ./PIVOT-Tactical/uninstall.sh` from the extracted archive to remove the
 service and the program; add `--purge` to delete the data folder as well.
+To upgrade the Linux service by hand, run the newer archive's `install.sh`; it
+keeps your data.
 
 ## Using PIVOT
 
@@ -185,7 +187,9 @@ python -m pivot                                    # then open the printed addre
 
 Tests: `pytest` in `server/` and `npm test` in `frontend/`. Lint with
 `ruff check server/pivot`. The `audio` and `transcription` extras pull in
-aiortc/PyAV and faster-whisper; the test suite runs without them. Without the
+aiortc/PyAV and faster-whisper; the test suite runs without them. Release builds
+leave out PyAV and aiortc for licensing reasons (see
+[`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md)). Without the
 `transcription` extra, transmissions are recorded but not transcribed.
 
 ## How it works

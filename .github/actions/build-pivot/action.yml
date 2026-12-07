@@ -79,6 +79,10 @@ runs:
         pip install -r server/requirements.txt
         pip install pyinstaller cryptography
         pip install ./server --no-deps
+        # faster-whisper pulls in PyAV, whose wheels bundle FFmpeg linked
+        # against GPL libx264/libx265. Remove it; packaging/stubs/av replaces it
+        # in the bundle (see packaging/pivot.spec).
+        pip uninstall -y av
 
     - name: Build with PyInstaller
       shell: bash

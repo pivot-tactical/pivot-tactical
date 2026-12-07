@@ -68,7 +68,11 @@ The server has no desktop GUI; everyone uses a browser.
   LAN address / Show log / Quit. `--no-tray` forces the console, `--tray` forces
   the tray.
 - **Linux:** `install.sh` sets it up as a systemd service (logs go to the
-  journal: `journalctl -u pivot-tactical -f`).
+  journal: `journalctl -u pivot-tactical -f`). It installs the bundle as
+  `/opt/pivot-tactical/versions/app-<ver>/` and points `versions/current` at it,
+  the same layout as Windows, and the service runs
+  `versions/current/PIVOT-Tactical`. Re-running a newer `install.sh` upgrades in
+  place and keeps older versions for rollback.
 
 ## One-off: mint the signing key
 
