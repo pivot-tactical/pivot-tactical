@@ -52,6 +52,7 @@ If you prefer to rebuild the whole application against your own libsndfile:
 
 ```bash
 pip install -r server/requirements.txt pyinstaller
+pip uninstall -y av    # PyAV bundles GPL codecs; packaging/stubs/av replaces it
 cd frontend && npm ci && npm run build && cd ..
 pyinstaller --noconfirm packaging/pivot.spec    # run from the repo root
 ```

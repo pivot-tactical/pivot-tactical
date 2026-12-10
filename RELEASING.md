@@ -110,6 +110,11 @@ action (`.github/actions/build-pivot`), so they produce identical assets:
 - published to the GitHub Release for the tag, or as a `-dev.N` prerelease for a
   PR.
 
+A PR prerelease is built only after every CI check and security scan has passed,
+and only when the push changes the app or its build (`server/pivot/`,
+`frontend/`, `packaging/`, `requirements.txt`, `pyproject.toml` or `package.json`). Pushes that only
+touch docs, tests or workflows don't produce one.
+
 Running the `Release` workflow manually (`workflow_dispatch`) builds and uploads
 workflow artifacts without publishing anything. The build also succeeds without
 the secrets, but the result is unsigned: the installer has no Authenticode

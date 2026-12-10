@@ -21,7 +21,11 @@ Licensed under Apache-2.0.
 
 ## Quickstart
 
-PIVOT is a single self-contained download with no external dependencies.
+PIVOT is a single self-contained download with no external dependencies. The
+one exception is transcription: the Whisper model (`small` by default, chosen in
+Settings) is downloaded from Hugging Face the first time it is needed, so the
+server needs internet access once. Without it, transmissions are still recorded
+but not transcribed.
 
 Downloads have stable, version-agnostic names, so the same link always fetches
 the newest build (the version is in the release notes and shown in-app).
