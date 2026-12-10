@@ -95,8 +95,9 @@ stack) and are bundled too. All are permissive apart from tqdm.
 ## Model weights
 
 The converted CTranslate2 Whisper models distributed by SYSTRAN are MIT; the
-underlying OpenAI Whisper checkpoints are MIT. Model weights are downloaded on
-first run or bundled; no model-weight licence conflict exists (spec §13.3).
+underlying OpenAI Whisper checkpoints are MIT. Model weights are not bundled;
+faster-whisper downloads them on first use. No model-weight licence conflict
+exists (spec §13.3).
 
 ## What ships with the binary
 
