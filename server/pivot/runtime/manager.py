@@ -13,6 +13,7 @@ router's job (§6.3); this class owns the control decisions and the recording ta
 import asyncio
 import logging
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -55,6 +56,15 @@ MAX_TRAINEE_RADIOS = 9
 # Browser ids are 36-char UUIDs; the cap leaves room for the "#N" slot suffix
 # within the 255-byte audio-frame tag.
 MAX_TRAINEE_ID_LENGTH = 64
+# Callsigns are capped at this length on every login path (REST validates it;
+# the WebSocket query parameter is truncated to it).
+MAX_CALLSIGN_LENGTH = 32
+# A REST trainee login registers the terminal and its radio ahead of the
+# WebSocket the browser opens straight after it. If no socket logs in for that
+# terminal within this many seconds, the registration is dropped, so a script
+# posting logins with fresh ids cannot grow the terminal and radio tables
+# without bound.
+UNATTACHED_LOGIN_TTL_S = 60.0
 # Upper bound on the clean audio kept in memory for one keying's recording. The
 # mic stream is client-supplied (trainees are unauthenticated), so without a cap
 # one socket holding PTT and pushing frames as fast as the LAN allows grows the
@@ -134,6 +144,9 @@ class SessionManager:
             self.current_session_name: str | None = resumed.name if resumed else None
             self.current_session_started_at: str | None = resumed.started_at if resumed else None
         self.terminals: dict[str, TerminalInfo] = {}
+        # trainee_id -> (login epoch, monotonic deadline) for REST logins that no
+        # WebSocket has picked up yet (see note_unattached_login).
+        self._unattached_logins: dict[str, tuple[int, float]] = {}
         self._active_tx: dict[str, _TxAccumulator] = {}
         self._subscribers: set[asyncio.Queue] = set()
         # Live audio: DSP engine + per-radio outbound sinks (a callable that
@@ -285,6 +298,10 @@ class SessionManager:
         caller does not own (see :meth:`_check_trainee_id`).
         """
         self._check_trainee_id(trainee_id)
+        self._reap_unattached_logins()
+        # A fresh login supersedes any pending REST registration for this id.
+        self._unattached_logins.pop(trainee_id, None)
+        name = name[:MAX_CALLSIGN_LENGTH]
         freq_hz, mode = self._load_trainee_initial_state(trainee_id, name)
         radio_id = trainee_id
         self._ensure_primary_radio(radio_id, trainee_id, name, freq_hz, mode)
@@ -300,6 +317,27 @@ class SessionManager:
             "mode": mode.value,
             "epoch": epoch,
         }
+
+    def note_unattached_login(self, trainee_id: str, epoch: int) -> None:
+        """Record a REST login so it is dropped if no WebSocket follows it.
+
+        The socket's own login gives the terminal a new epoch, so the later
+        ``disconnect(trainee_id, epoch)`` is a no-op for any terminal a socket
+        has since picked up.
+        """
+        self._unattached_logins[trainee_id] = (epoch, time.monotonic() + UNATTACHED_LOGIN_TTL_S)
+
+    def _reap_unattached_logins(self) -> None:
+        """Drop REST registrations whose WebSocket never arrived."""
+        if not self._unattached_logins:
+            return
+        now = time.monotonic()
+        expired = [tid for tid, (_, deadline) in self._unattached_logins.items() if deadline <= now]
+        for tid in expired:
+            epoch, _ = self._unattached_logins.pop(tid)
+            current = self.terminals.get(tid)
+            if current is not None and current.epoch == epoch:
+                self.disconnect(tid, epoch)
 
     def _check_trainee_id(self, trainee_id: str) -> None:
         """Refuse a client-chosen ``trainee_id`` that aliases someone else's radio.

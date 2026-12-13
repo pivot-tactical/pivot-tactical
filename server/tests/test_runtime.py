@@ -677,3 +677,47 @@ def test_open_in_file_manager_file_not_dir(tmp_path):
     file_path.write_text("hello")
     with pytest.raises(NotADirectoryError):
         open_in_file_manager(file_path)
+
+
+def test_unattached_rest_login_is_reaped(manager, monkeypatch):
+    """A REST login no socket picks up is dropped once its grace period ends."""
+    from pivot.runtime import manager as manager_mod
+
+    clock = [1000.0]
+    monkeypatch.setattr(manager_mod.time, "monotonic", lambda: clock[0])
+    manager.start_session("EX")
+    info = manager.login("GHOST", "t-ghost")
+    manager.note_unattached_login("t-ghost", info["epoch"])
+    # The browser's socket logs in straight away for this one, so it survives.
+    info = manager.login("ALPHA", "t-live")
+    manager.note_unattached_login("t-live", info["epoch"])
+    manager.login("ALPHA", "t-live")
+
+    clock[0] += manager_mod.UNATTACHED_LOGIN_TTL_S + 1
+    manager.login("BRAVO", "t-other")  # any login sweeps expired entries
+    assert "t-ghost" not in manager.terminals
+    assert manager.registry.get("t-ghost") is None
+    assert "t-live" in manager.terminals
+    assert manager.registry.get("t-live") is not None
+
+
+def test_unattached_login_not_reaped_before_ttl(manager, monkeypatch):
+    from pivot.runtime import manager as manager_mod
+
+    clock = [1000.0]
+    monkeypatch.setattr(manager_mod.time, "monotonic", lambda: clock[0])
+    manager.start_session("EX")
+    info = manager.login("GHOST", "t-ghost")
+    manager.note_unattached_login("t-ghost", info["epoch"])
+    clock[0] += manager_mod.UNATTACHED_LOGIN_TTL_S - 1
+    manager.login("BRAVO", "t-other")
+    assert "t-ghost" in manager.terminals
+
+
+def test_callsign_is_capped(manager):
+    """The WebSocket ``name`` parameter is not length-validated, so login caps it."""
+    from pivot.runtime.manager import MAX_CALLSIGN_LENGTH
+
+    manager.start_session("EX")
+    info = manager.login("X" * 500, "t-1")
+    assert len(info["name"]) == MAX_CALLSIGN_LENGTH

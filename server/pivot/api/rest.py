@@ -120,6 +120,7 @@ def login(
         info = manager.login(name, trainee_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    manager.note_unattached_login(trainee_id, info["epoch"])
     return LoginResponse(role="trainee", **info)
 
 
