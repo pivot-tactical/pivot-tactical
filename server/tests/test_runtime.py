@@ -456,6 +456,22 @@ def test_kick_removes_terminal(manager):
     assert manager.registry.get("t-1") is None
 
 
+def test_tx_recording_accumulator_is_capped(manager, monkeypatch):
+    """A client streaming mic frames while keyed cannot grow memory unboundedly."""
+    from pivot.runtime import manager as manager_mod
+
+    monkeypatch.setattr(manager_mod, "MAX_TX_RECORDING_SAMPLES", 1000)
+    manager.start_session("EX")
+    manager.login("ALPHA", "t-1")
+    manager.ptt_start("t-1")
+    for _ in range(5):
+        manager.push_tx_audio("t-1", np.zeros(320, dtype=np.float32))
+    acc = manager._active_tx["t-1"]
+    assert acc.audio_samples == 1000
+    assert sum(c.size for c in acc.audio_chunks) == 1000
+    manager.ptt_end("t-1")
+
+
 def test_monitor_snapshot_shows_freq_and_mode(manager):
     manager.start_session("EX")
     manager.login("ALPHA", "t-1")

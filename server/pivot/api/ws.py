@@ -68,10 +68,13 @@ _AUDIO_QUEUE_MAX = 64  # ~1.3 s of 20 ms frames; drop rather than lag on a slow 
 # the live event log and its transcripts (``/api/events/recent``), the terminal
 # monitor (``/api/admin/terminals``; its radio ids are the trainee ids, so
 # leaking them would let one terminal reconnect as another and take over its
-# radio), the instructor radio list and the update status.
+# radio), the instructor radio list and the update status. ``kicked`` carries
+# the kicked terminal's trainee id for the same reason: a trainee who saw it
+# could log in under that id and share the victim's radio once it reconnects.
 _INSTRUCTOR_ONLY_BROADCASTS = frozenset(
     {
         "event_logged",
+        "kicked",
         "transcription_updated",
         "terminal_update",
         "instructor_radios",
