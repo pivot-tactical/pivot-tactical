@@ -55,6 +55,13 @@ MAX_TRAINEE_RADIOS = 9
 # Browser ids are 36-char UUIDs; the cap leaves room for the "#N" slot suffix
 # within the 255-byte audio-frame tag.
 MAX_TRAINEE_ID_LENGTH = 64
+# Upper bound on the clean audio kept in memory for one keying's recording. The
+# mic stream is client-supplied (trainees are unauthenticated), so without a cap
+# one socket holding PTT and pushing frames as fast as the LAN allows grows the
+# accumulator until the server runs out of memory. Real radio transmissions are
+# seconds long; audio past the cap is still routed live, just not recorded.
+MAX_TX_RECORDING_SECONDS = 10 * 60
+MAX_TX_RECORDING_SAMPLES = MAX_TX_RECORDING_SECONDS * RECORDING_SAMPLE_RATE
 
 
 def trainee_radio_id(trainee_id: str, slot: int) -> str:
@@ -105,6 +112,7 @@ class _TxAccumulator:
     overlapped_modes: list[RadioMode] = field(default_factory=list)
     keyed_first: bool = True
     audio_chunks: list[np.ndarray] = field(default_factory=list)
+    audio_samples: int = 0  # samples held in audio_chunks (bounded, see push_tx_audio)
 
 
 class SessionManager:
@@ -522,10 +530,15 @@ class SessionManager:
     def push_tx_audio(self, radio_id: str, audio: np.ndarray) -> None:
         """Append a chunk of the station's clean mic audio for recording."""
         acc = self._active_tx.get(radio_id)
-        if acc is not None:
-            acc.audio_chunks.append(
-                audio
-            )  # Bolt: defer array casting/reshaping to final collection
+        if acc is None:
+            return
+        room = MAX_TX_RECORDING_SAMPLES - acc.audio_samples
+        if room <= 0:
+            return  # recording cap reached: drop rather than grow without bound
+        if audio.size > room:
+            audio = audio.reshape(-1)[:room]
+        acc.audio_chunks.append(audio)  # Bolt: defer array casting/reshaping to final collection
+        acc.audio_samples += audio.size
 
     # -- live audio routing (§6.3) ----------------------------------------- #
 

@@ -45,10 +45,13 @@ def test_trainee_socket_does_not_receive_instructor_broadcasts(client):
         manager.broadcast("event_logged", {"transcription": "secret"})
         manager.broadcast("transcription_updated", {"transcription": "secret"})
         manager.broadcast("update_status", {"state": "idle"})
+        # A kick names the kicked terminal's trainee id.
+        manager.kick("iso-2")
         # A trainee-visible marker, broadcast last, ends the drain.
         manager.set_display_timezone("UTC")
         seen = _drain_until(wsconn, "timezone_update")
     assert not set(seen) & _INSTRUCTOR_ONLY_BROADCASTS, seen
+    assert "kicked" not in seen, seen
 
 
 @pytest.mark.parametrize("bad_id", ["INSTRUCTOR", "instr-1", "victim#2"])
