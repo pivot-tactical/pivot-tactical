@@ -15,6 +15,10 @@
   --cyan: #38d6c8;
   --mono: "SFMono-Regular", "Consolas", "Liberation Mono", Menlo, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The whole UI is dark: have the browser draw its native parts to match
+     (select drop-down lists, number spinners, scrollbars, the mic level
+     meter's track) instead of light-theme widgets on the dark panels. */
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -35,6 +39,10 @@ body {
      --conn-banner-h to its measured height and removes it when it hides. */
   padding-top: var(--conn-banner-h, 0px);
 }
+
+/* Native checkboxes and sliders (Settings toggles, channel-noise offset) take
+   the theme green like the volume slider, not the browser's default blue. */
+input[type="checkbox"], input[type="range"] { accent-color: var(--green); }
 
 .mono { font-family: var(--mono); }
 .muted { color: var(--muted); }
@@ -371,7 +379,9 @@ body {
 }
 .instr-radios__add:hover { color: var(--green); border-color: var(--green); }
 .instr-radio { display: flex; align-items: stretch; gap: 18px; padding: 16px; }
-.instr-radio__info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+/* Top-aligned: cards in a row stretch to a common height, and centring the
+   controls left side-by-side cards' headers and readouts at different heights. */
+.instr-radio__info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; }
 .instr-radio__head { display: flex; align-items: center; gap: 10px; }
 .instr-radio__num {
   flex-shrink: 0; width: 26px; height: 26px; display: grid; place-items: center;
