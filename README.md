@@ -94,7 +94,8 @@ for the audio. Controls let you worsen or improve band conditions, inject
 noise or jamming on a frequency or span, watch every connected terminal
 (callsign, frequency, mode, status), kick a terminal, change settings, and change
 the instructor password. Everything transmitted on the net is recorded and
-transcribed.
+transcribed, up to 10 minutes per transmission; a longer one still goes out live
+but only its first 10 minutes are kept.
 
 **Trainees (browser).** Enter a callsign to join, tune the radio (type any
 frequency to 100 Hz — `5.687`, `11.235` — or step up/down: 1 kHz on HF, 12.5 kHz
@@ -103,8 +104,9 @@ A live ops-room clock shows the configured time zone. Trainees only operate thei
 own radios; they have no access to settings or logs. Whether anyone hears you
 depends on who else is tuned to your frequency and on their crypto mode.
 
-**Add Radio** gives a trainee another radio on the same screen, each tuning,
-transmitting and listening on its own frequency, and **✕** puts one away again.
+**Add Radio** gives a trainee another radio on the same screen (up to nine in
+all), each tuning, transmitting and listening on its own frequency, and **✕**
+puts one away again.
 With several nets open the noise floors stack up, so each radio also has a
 **Focus** button: click it to mute every other radio while you read that one, and
 click it again to bring them back. Instructor radios have no Focus button;
