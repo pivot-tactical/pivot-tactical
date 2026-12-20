@@ -72,6 +72,13 @@ UNATTACHED_LOGIN_TTL_S = 60.0
 # seconds long; audio past the cap is still routed live, just not recorded.
 MAX_TX_RECORDING_SECONDS = 10 * 60
 MAX_TX_RECORDING_SAMPLES = MAX_TX_RECORDING_SECONDS * RECORDING_SAMPLE_RATE
+# Upper bound on the control broadcasts queued for one WebSocket subscriber. Its
+# pump blocks while the client is not reading, and every tune, mode change or
+# login elsewhere enqueues a fresh terminal snapshot, so an unbounded queue lets
+# one unauthenticated socket that never reads grow server memory without limit.
+# A client that keeps up drains each message as it arrives, far below this;
+# once it is full, new broadcasts for that subscriber are dropped.
+SUBSCRIBER_QUEUE_MAX = 256
 
 
 def trainee_radio_id(trainee_id: str, slot: int) -> str:
@@ -182,7 +189,7 @@ class SessionManager:
     # -- pub/sub ----------------------------------------------------------- #
 
     def subscribe(self) -> asyncio.Queue:
-        q: asyncio.Queue = asyncio.Queue()
+        q: asyncio.Queue = asyncio.Queue(maxsize=SUBSCRIBER_QUEUE_MAX)
         self._subscribers.add(q)
         return q
 
@@ -206,7 +213,7 @@ class SessionManager:
         for q in list(self._subscribers):
             try:
                 q.put_nowait(msg)
-            except asyncio.QueueFull:  # pragma: no cover - defensive
+            except asyncio.QueueFull:  # a stalled client: drop rather than grow
                 pass
 
     # -- session lifecycle ------------------------------------------------- #

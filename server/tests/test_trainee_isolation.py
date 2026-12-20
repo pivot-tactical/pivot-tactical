@@ -119,3 +119,18 @@ def test_ordinary_trainee_login_still_works(client):
         json={"name": "CHARLIE", "trainee_id": "3f2c9b1e-8d4a-4c55-9e7a-0b1d2c3e4f50"},
     )
     assert r.status_code == 200
+
+
+def test_stalled_subscriber_queue_is_bounded(settings, database):
+    """A socket that never reads must not grow its broadcast queue without limit."""
+    from pivot.runtime.manager import SUBSCRIBER_QUEUE_MAX, SessionManager
+
+    manager = SessionManager(database, settings)
+    stalled = manager.subscribe()
+    for i in range(SUBSCRIBER_QUEUE_MAX + 50):
+        manager.broadcast("terminal_update", {"n": i})
+    assert stalled.qsize() == SUBSCRIBER_QUEUE_MAX
+    # A subscriber that keeps up still receives every new broadcast.
+    live = manager.subscribe()
+    manager.broadcast("terminal_update", {"n": "next"})
+    assert live.get_nowait()["payload"] == {"n": "next"}
