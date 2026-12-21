@@ -186,6 +186,7 @@ class NoiseTexture:
         self._tones: list[_Heterodyne] = []
         # Power-line buzz: fixed random harmonic phases for this net.
         self._buzz_phases = self.rng.uniform(0.0, 2.0 * np.pi, size=32)
+        self._buzz_cycle: np.ndarray | None = None  # built on first use
 
     # -- component layers --------------------------------------------------- #
 
@@ -209,6 +210,27 @@ class NoiseTexture:
         crashes = env.astype(np.float32) * white_noise(n, self.rng)
         return (rumble + crashes) * storm
 
+    def _buzz(self, n: int) -> np.ndarray:
+        """The next ``n`` samples of this net's raw power-line buzz.
+
+        Every partial is a multiple of 100 Hz with a fixed phase, so the sum
+        repeats exactly. One repeat is computed once and read back in a loop:
+        summing 13 sines afresh per 20 ms frame was a large share of the noise
+        render, and over a long AAR buffer it held 13 full-length float64
+        arrays in memory at once.
+        """
+        cycle = self._buzz_cycle
+        if cycle is None:
+            sr = self.sample_rate
+            # Smallest whole number of samples spanning whole 100 Hz cycles.
+            t = np.arange(sr // math.gcd(sr, 100)) / sr
+            k = np.arange(3, 29, 2)[:, np.newaxis]  # 300 Hz .. 2.8 kHz
+            phases_k = self._buzz_phases[3:29:2, np.newaxis]
+            cycle = np.sum((1.0 / k) * np.sin(2.0 * np.pi * 100.0 * k * t + phases_k), axis=0)
+            self._buzz_cycle = cycle
+        start = self._t % cycle.size
+        return np.tile(cycle, (start + n - 1) // cycle.size + 1)[start : start + n]
+
     def _man_made(self, n: int) -> np.ndarray:
         """Local hash: broadband pinkish noise, mains buzz, ignition ticks."""
         sr = self.sample_rate
@@ -216,10 +238,7 @@ class NoiseTexture:
         hash_ = 0.7 * pink_noise(n, self.rng) + 0.3 * white_noise(n, self.rng)
 
         # Power-line buzz: odd-ish harmonics of 100 Hz through the voice band.
-        t = (self._t + np.arange(n)) / sr
-        k = np.arange(3, 29, 2)[:, np.newaxis]  # 300 Hz .. 2.8 kHz
-        phases_k = self._buzz_phases[3:29:2, np.newaxis]
-        buzz = np.sum((1.0 / k) * np.sin(2.0 * np.pi * 100.0 * k * t + phases_k), axis=0)
+        buzz = self._buzz(n)
         buzz = 0.25 * buzz / max(1e-6, float(np.max(np.abs(buzz))))
 
         # Sparse ignition-style ticks.
