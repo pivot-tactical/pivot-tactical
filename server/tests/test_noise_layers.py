@@ -320,3 +320,17 @@ def test_add_noise_for_snr_agc_holds_output_level():
         assert _rms(add_noise_for_snr(voice, noise, snr_db)) <= sig * 1.05
     # A clean (high-SNR) channel comes back at essentially the signal's level.
     assert _rms(add_noise_for_snr(voice, noise, 40.0)) == pytest.approx(sig, rel=0.05)
+
+
+@pytest.mark.parametrize("sample_rate", [8_000, 11_025, 16_000, 44_100])
+def test_buzz_cycle_matches_the_harmonic_sum_across_frames(sample_rate):
+    """The looped buzz cycle is the sum of harmonics it stands in for, at every
+    frame size and offset (including rates that are not a multiple of 100 Hz)."""
+    texture = NoiseTexture(sample_rate, np.random.default_rng(5))
+    k = np.arange(3, 29, 2)[:, np.newaxis]
+    phases = texture._buzz_phases[3:29:2, np.newaxis]
+    for n in (1, 7, 333, sample_rate // 50, sample_rate):
+        t = (texture._t + np.arange(n)) / sample_rate
+        expected = np.sum((1.0 / k) * np.sin(2.0 * np.pi * 100.0 * k * t + phases), axis=0)
+        np.testing.assert_allclose(texture._buzz(n), expected, atol=1e-9)
+        texture._t += n
