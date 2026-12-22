@@ -11,6 +11,11 @@
 .aar-review__player audio { width: min(100%, 500px); }
 .aar-review__notice { display: grid; justify-items: start; gap: 10px; margin: 12px 0; color: var(--amber); }
 @media (max-width: 640px) {
+  /* Stacked, the sessions list and timeline were squeezed to slivers.
+     Let the review grow and the console body scroll instead. */
+  .aar-review { height: auto; min-height: 100%; }
+  .aar-review .aar__body { flex: none; }
+  .aar-review .aar__timeline { overflow-y: visible; min-width: 0; }
   .aar-review .aar__bar { padding: 12px; }
   .aar-review .aar__sessions { max-height: 200px; border-right: none; border-bottom: 1px solid var(--line); }
   .aar-review .aar__body { grid-template-rows: auto 1fr; }
