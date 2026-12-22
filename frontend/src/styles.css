@@ -317,6 +317,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--green); }
    rather than squeezing the name field to an unusable sliver. */
 .console__session .input { flex: 0 1 240px; min-width: 0; }
 .console__session .btn { white-space: nowrap; }
+/* Log out keeps to the right edge when the bar wraps. */
+.console__bar > .btn { margin-left: auto; }
 /* Console-level notices (loading, load/session errors) sit directly under the
    bar; give them the same side gutter as the bar instead of touching the edge. */
 .console > .login__hint, .console > .muted { margin: 10px 18px; }
@@ -327,6 +329,10 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--green); }
 .tabbtn:hover { color: var(--text); }
 .tabbtn--on { color: var(--green); border-color: var(--green); background: #11251a; }
 .console__body { flex: 1; overflow-y: auto; padding: 18px; }
+/* Phones: keep all four tabs on one row. */
+@media (max-width: 420px) {
+  .tabbtn { padding: 8px 11px; }
+}
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 /* Each grid2 column stacks its cards independently so a short card (e.g.
