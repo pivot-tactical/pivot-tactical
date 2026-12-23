@@ -173,18 +173,6 @@ export const api = {
       body: JSON.stringify({ current_password, new_password }),
     }),
 
-  // --- trainee radio ---
-  tune: (radioId: string, frequency: string) =>
-    jsonFetch<RadioState>("/api/radio/tune", {
-      method: "POST",
-      body: JSON.stringify({ radio_id: radioId, frequency }),
-    }),
-  setMode: (radioId: string, mode: string) =>
-    jsonFetch<RadioState>("/api/radio/mode", {
-      method: "POST",
-      body: JSON.stringify({ radio_id: radioId, mode }),
-    }),
-
   // --- instructor: radios ---
   instructorRadios: () =>
     jsonFetch<RadioState[]>("/api/admin/instructor-radios"),
@@ -195,16 +183,6 @@ export const api = {
     }),
   removeInstructorRadio: (radioId: string) =>
     jsonFetch(`/api/admin/instructor-radios/${radioId}`, { method: "DELETE" }),
-  tuneInstructorRadio: (radioId: string, frequency: string) =>
-    jsonFetch<RadioState>(`/api/admin/instructor-radios/${radioId}/tune`, {
-      method: "POST",
-      body: JSON.stringify({ frequency }),
-    }),
-  modeInstructorRadio: (radioId: string, mode: string) =>
-    jsonFetch<RadioState>(`/api/admin/instructor-radios/${radioId}/mode`, {
-      method: "POST",
-      body: JSON.stringify({ mode }),
-    }),
 
   // --- instructor: session / monitor / scenario / settings ---
   startSession: (name: string) =>
