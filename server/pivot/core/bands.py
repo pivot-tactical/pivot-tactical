@@ -194,6 +194,11 @@ class BandConditions:
             interference=0.0,
         )
 
+    @property
+    def noiseless(self) -> bool:
+        """True when any noise would be inaudible, so none need be rendered."""
+        return self.snr_db >= _NOISE_OFF_SNR_DB
+
     def to_dict(self) -> dict:
         """Serialise for the event's ``dsp_profile_json`` (spec §3.5.3, §4.5)."""
         return {
