@@ -38,7 +38,7 @@ log = logging.getLogger("pivot.updates")
 DEFAULT_INTERVAL_SECONDS = 6 * 60 * 60  # 6 hours
 
 
-def _release_to_dict(r: Release, current: SemVer) -> dict:
+def release_to_dict(r: Release, current: SemVer) -> dict:
     return {
         "tag": r.tag,
         "name": r.name,
@@ -268,8 +268,8 @@ class UpdateService:
             "channel": channel,
             "auto_update": auto,
             "updater": self._updater_kind(),
-            "releases": [_release_to_dict(r, cur) for r in releases],
-            "available": [_release_to_dict(r, cur) for r in available],
+            "releases": [release_to_dict(r, cur) for r in releases],
+            "available": [release_to_dict(r, cur) for r in available],
             # Retained versions for instant offline rollback (§3.7.7).
             "retained": mgr.retained_versions(),
             "previous": mgr.previous_version(),

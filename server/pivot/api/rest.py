@@ -46,7 +46,8 @@ from pivot.db.config_store import ConfigStore
 from pivot.runtime.lifecycle import restart_mode
 from pivot.runtime.reveal import open_in_file_manager
 from pivot.updates import github
-from pivot.updates.manager import Release, UpdateManager, classify_release
+from pivot.updates.manager import Release, UpdateManager
+from pivot.updates.service import release_to_dict
 from pivot.version import SemVer, version_info
 
 router = APIRouter(prefix="/api")
@@ -597,28 +598,13 @@ def _live_update_check(manager) -> dict:
 
     cur = SemVer.parse(version_info.version)
     available = mgr.available_updates(raw)
-    result["releases"] = [_format_release(r, cur) for r in mgr.list_releases(raw)]
-    result["available"] = [_format_release(r, cur) for r in available]
+    result["releases"] = [release_to_dict(r, cur) for r in mgr.list_releases(raw)]
+    result["available"] = [release_to_dict(r, cur) for r in available]
 
     if bool(cfg.get("auto_update", False)):
         _process_auto_update(mgr, available, token, result)
 
     return result
-
-
-def _format_release(r, cur_semver) -> dict:
-    return {
-        "tag": r.tag,
-        "name": r.name,
-        "published_at": r.published_at,
-        "prerelease": r.prerelease,
-        "asset_name": r.asset_name,
-        "asset_url": r.asset_url,
-        "sha256_url": r.sha256_url,
-        "sig_url": r.sig_url,
-        "has_asset": bool(r.asset_url),
-        "standing": classify_release(r, cur_semver).value,
-    }
 
 
 def _process_auto_update(mgr, available: list, token: str | None, result: dict) -> None:

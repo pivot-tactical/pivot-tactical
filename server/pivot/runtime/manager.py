@@ -109,7 +109,6 @@ class TerminalInfo:
     trainee_id: str
     name: str
     radio_id: str
-    connected_at: str
     # Monotonic per-trainee connection counter. A reconnect bumps it so a stale
     # connection's late teardown can tell it has been superseded (§3.4.4).
     epoch: int = 0
@@ -290,7 +289,6 @@ class SessionManager:
             trainee_id=trainee_id,
             name=name,
             radio_id=radio_id,
-            connected_at=to_iso_utc(utc_now()),
             epoch=epoch,
         )
         return epoch
