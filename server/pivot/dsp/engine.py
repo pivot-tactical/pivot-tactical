@@ -100,25 +100,31 @@ class DspEngine:
         self,
         carrier: np.ndarray,
         conditions: BandConditions,
-        rng: np.random.Generator,
-        texture: NoiseTexture | None = None,
+        rng: np.random.Generator | None,
     ) -> np.ndarray:
-        """Bandpass → fading → layered P.372 noise (to the band SNR)."""
+        """Bandpass → fading → P.372 noise (to the band SNR).
+
+        ``rng`` must be the caller's own (``None`` on the live path): it decides
+        whether the noise continues the net's stream or starts a seeded one.
+        """
         sr = self.sample_rate
         x = bandpass(carrier, conditions.bandpass_low_hz, conditions.bandpass_high_hz, sr)
         x = apply_fading(
             x,
             sr,
             conditions,
-            rng,
+            self._rng(rng),
         )
-        texture = texture if texture is not None else self._texture(conditions, rng)
+        if conditions.noiseless:
+            # Leaves the net's texture alone: other listeners are hearing it,
+            # and consuming a frame here would punch a gap in their noise.
+            return x
+        texture = self._texture(conditions, rng)
         noise = texture.render(x.size, conditions)
         snr_db = conditions.snr_db
         if conditions.jammed:
             snr_db = min(snr_db, _JAM_RENDER_SNR_FLOOR_DB)
-        out = add_noise_for_snr(x, noise, snr_db)
-        return out
+        return add_noise_for_snr(x, noise, snr_db, texture.speech_level.track(x))
 
     def render_idle_noise(self, n_samples, conditions, rng=None):
         """The continuous ambient noise floor of an idle (un-keyed) channel.
@@ -135,18 +141,13 @@ class DspEngine:
         """
         if n_samples <= 0:
             return np.zeros(0, dtype=np.float32)
-        sr = self.sample_rate
-        texture = self._texture(conditions, rng)
-        noise = texture.render(n_samples, conditions)
-        # Sit the hiss in the voice passband so it matches where speech lands.
-        noise = bandpass(noise, conditions.bandpass_low_hz, conditions.bandpass_high_hz, sr)
+        noise = self._texture(conditions, rng).render(n_samples, conditions)
         level = idle_noise_amplitude(conditions.snr_db, conditions.jammed)
         return soft_clip((noise * level).astype(np.float32))
 
     # -- individual renders ------------------------------------------------ #
 
     def render_clear(self, voice, conditions, rng=None):
-        rng = self._rng(rng)
         return soft_clip(self._band_chain(np.asarray(voice, dtype=np.float32), conditions, rng))
 
     def render_digital(self, voice, conditions, rng=None):
@@ -162,25 +163,24 @@ class DspEngine:
         return soft_clip(dv.render(np.asarray(voice, dtype=np.float32), conditions))
 
     def render_hash(self, voice, conditions, rng=None):
-        rng = self._rng(rng)
-        hashed = encrypted_hash(np.asarray(voice, dtype=np.float32), self.sample_rate, rng)
+        voice = np.asarray(voice, dtype=np.float32)
+        hashed = encrypted_hash(voice, self.sample_rate, self._rng(rng))
         return soft_clip(self._band_chain(hashed, conditions, rng))
 
     def render_plain_collision(self, voices, conditions, rng=None):
         """Overlap two+ clean plain voices (chaotic doubling), then band chain."""
-        rng = self._rng(rng)
         mixed = _sum_aligned(voices)
         return soft_clip(self._band_chain(mixed, conditions, rng))
 
     def render_crypto_jam(self, n_samples, conditions, rng=None):
         """The cypher-collision jam: heavy modulated garble for the overlap."""
-        rng = self._rng(rng)
         if n_samples <= 0:
             return np.zeros(0, dtype=np.float32)
         sr = self.sample_rate
         t = np.arange(n_samples) / sr
         # Aggressive multi-rate warble over band noise — clearly "jammed".
-        carrier = bandpass(rng.standard_normal(n_samples).astype(np.float32), 400.0, 2600.0, sr)
+        white = self._rng(rng).standard_normal(n_samples).astype(np.float32)
+        carrier = bandpass(white, 400.0, 2600.0, sr)
         am = 0.5 * (1 + np.sin(2 * np.pi * 90 * t)) * (0.5 + 0.5 * np.sin(2 * np.pi * 13 * t))
         jam = normalise_rms(carrier * (0.3 + 0.7 * am).astype(np.float32))
         # Mostly noise: drive SNR negative so nothing intelligible survives.

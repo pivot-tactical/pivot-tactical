@@ -242,9 +242,9 @@ def test_idle_noise_amplitude():
     # Above ceiling SNR
     assert idle_noise_amplitude(_IDLE_SNR_CEIL_DB + 10.0) == IDLE_NOISE_RMS_CLEAN
 
-    # Midway
+    # Midway in SNR is midway in dB: the geometric mean of the two amplitudes
     mid_snr = (_IDLE_SNR_FLOOR_DB + _IDLE_SNR_CEIL_DB) / 2.0
-    mid_expected = (IDLE_NOISE_RMS_NOISY + IDLE_NOISE_RMS_CLEAN) / 2.0
+    mid_expected = (IDLE_NOISE_RMS_NOISY * IDLE_NOISE_RMS_CLEAN) ** 0.5
     assert idle_noise_amplitude(mid_snr) == pytest.approx(mid_expected)
 
     # Jammed

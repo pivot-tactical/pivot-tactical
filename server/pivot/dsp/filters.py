@@ -19,7 +19,7 @@ def cached_butter(
     return signal.butter(order, Wn, btype=btype, output=output)
 
 
-def _normalise_band(low_hz: float, high_hz: float, sample_rate: int) -> tuple[float, float]:
+def normalise_band(low_hz: float, high_hz: float, sample_rate: int) -> tuple[float, float]:
     nyq = sample_rate / 2.0
     low = max(1.0, min(low_hz, nyq - 1.0))
     high = max(low + 1.0, min(high_hz, nyq - 1.0))
@@ -32,7 +32,7 @@ def bandpass(
     """Voice bandpass (≈300 Hz – 3 kHz), zero-phase (§4.1.1)."""
     if x.size == 0:
         return x
-    wl, wh = _normalise_band(low_hz, high_hz, sample_rate)
+    wl, wh = normalise_band(low_hz, high_hz, sample_rate)
     sos = cached_butter(order, (wl, wh), btype="bandpass", output="sos")
     return _safe_filtfilt(sos, x)
 
@@ -61,7 +61,7 @@ def bandstop(
     """Notch used to approximate frequency-selective fading (§4.1.1)."""
     if x.size == 0:
         return x
-    wl, wh = _normalise_band(low_hz, high_hz, sample_rate)
+    wl, wh = normalise_band(low_hz, high_hz, sample_rate)
     sos = cached_butter(order, (wl, wh), btype="bandstop", output="sos")
     return _safe_filtfilt(sos, x)
 

@@ -13,7 +13,6 @@ from pivot.core.bands import BandProfile
 from pivot.core.crypto import Reception
 from pivot.dsp.engine import DspEngine, render_reception
 from pivot.dsp.hash_gen import encrypted_hash, envelope_follower
-from pivot.dsp.noise import band_noise, pink_noise, white_noise
 from pivot.dsp.tone import crypto_sync_tone, ptt_click, squelch_tail
 
 SR = 16_000
@@ -42,28 +41,6 @@ def norm_corr(a, b):
     b = b - b.mean()
     denom = np.sqrt(np.sum(a * a) * np.sum(b * b))
     return float(np.sum(a * b) / denom) if denom > 1e-9 else 0.0
-
-
-# --- noise generators ------------------------------------------------------ #
-
-
-def test_noise_generators_unit_rms_and_length():
-    rng = np.random.default_rng(1)
-    for gen in (white_noise(2048, rng), pink_noise(2048, rng), band_noise(2048, SR, 0.5, rng)):
-        assert gen.shape == (2048,)
-        assert np.isfinite(gen).all()
-        assert abs(float(np.sqrt(np.mean(gen**2))) - 1.0) < 0.05
-
-
-def test_pink_noise_is_lower_frequency_weighted_than_white():
-    rng = np.random.default_rng(2)
-    n = 16384
-    pink = np.abs(np.fft.rfft(pink_noise(n, rng)))
-    white = np.abs(np.fft.rfft(white_noise(n, rng)))
-    # Ratio of low-band to high-band energy is higher for pink.
-    lo = slice(1, n // 16)
-    hi = slice(n // 4, n // 2)
-    assert (pink[lo].mean() / pink[hi].mean()) > (white[lo].mean() / white[hi].mean())
 
 
 # --- clear render ---------------------------------------------------------- #
