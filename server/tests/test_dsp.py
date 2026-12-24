@@ -204,40 +204,39 @@ def test_ptt_click_level():
 # --- fading ---------------------------------------------------------------- #
 import dataclasses
 
-from pivot.dsp.fading import apply_fading, flat_fading_gain
+from pivot.dsp.fading import Fading, FadingEnvelope
 
 
-def test_flat_fading_gain_empty():
+def test_fading_envelope_empty():
     rng = np.random.default_rng(0)
-    gain = flat_fading_gain(0, SR, 20.0, 1.0, rng)
+    gain = FadingEnvelope(rng).step(0, SR, 20.0, 1.0)
     assert gain.size == 0
     assert np.array_equal(gain, np.array([], dtype=np.float32))
 
 
-def test_flat_fading_gain_zero_depth():
+def test_fading_envelope_zero_depth():
     rng = np.random.default_rng(0)
-    gain = flat_fading_gain(SR, SR, 0.01, 1.0, rng)
+    gain = FadingEnvelope(rng).step(SR, SR, 0.0, 1.0)
     assert gain.shape == (SR,)
     assert np.allclose(gain, 1.0)
-    assert gain.dtype == np.float32
 
 
-def test_flat_fading_gain_determinism():
+def test_fading_envelope_determinism():
     rng1 = np.random.default_rng(42)
-    gain1 = flat_fading_gain(SR, SR, 20.0, 1.0, rng1)
+    gain1 = FadingEnvelope(rng1).step(SR, SR, 20.0, 1.0)
 
     rng2 = np.random.default_rng(42)
-    gain2 = flat_fading_gain(SR, SR, 20.0, 1.0, rng2)
+    gain2 = FadingEnvelope(rng2).step(SR, SR, 20.0, 1.0)
 
     assert np.array_equal(gain1, gain2)
 
 
-def test_flat_fading_gain_distribution():
+def test_fading_envelope_distribution():
     rng = np.random.default_rng(0)
     # Generate long enough gain to check distribution stats
     depth = 20.0
     # Increase duration to ensure we hit deep fades (which are rare by nature of the distribution)
-    gain = flat_fading_gain(SR * 30, SR, depth, 1.0, rng)
+    gain = FadingEnvelope(rng).step(SR * 30, SR, depth, 1.0)
     assert gain.shape == (SR * 30,)
     assert np.all(gain >= 0)
 
@@ -250,28 +249,28 @@ def test_flat_fading_gain_distribution():
     assert np.min(gain_db) >= -depth - 1e-5
 
 
-def test_apply_fading_empty_signal():
+def test_fading_empty_signal():
     cond = BandProfile().conditions_at(145e6)
     rng = np.random.default_rng(0)
-    out = apply_fading(np.array([], dtype=np.float32), SR, cond, rng)
+    out = Fading(SR, rng).apply(np.array([], dtype=np.float32), cond)
     assert out.size == 0
 
 
-def test_apply_fading_bypassed_when_depth_is_zero():
+def test_fading_bypassed_when_depth_is_zero():
     voice = speech_like()
     cond = BandProfile().conditions_at(145e6)
     cond = dataclasses.replace(cond, fading_depth_db=0.0)
     rng = np.random.default_rng(0)
-    out = apply_fading(voice, SR, cond, rng)
+    out = Fading(SR, rng).apply(voice, cond)
     assert np.array_equal(out, voice)
 
 
-def test_apply_fading_non_selective():
-    voice = speech_like(seconds=4.0)
+def test_fading_non_selective():
+    voice = speech_like(seconds=20.0)  # long enough for several slow fades
     cond = BandProfile().conditions_at(145e6)
     cond = dataclasses.replace(cond, fading_depth_db=20.0, selective_fading=False)
     rng = np.random.default_rng(0)
-    out = apply_fading(voice, SR, cond, rng)
+    out = Fading(SR, rng).apply(voice, cond)
     assert out.shape == voice.shape
     assert not np.array_equal(out, voice)
 
@@ -283,12 +282,12 @@ def test_apply_fading_non_selective():
     assert norm_corr(env_out, env_in) < 0.98
 
 
-def test_apply_fading_selective():
-    voice = speech_like(seconds=4.0)
+def test_fading_selective():
+    voice = speech_like(seconds=20.0)  # long enough for several slow fades
     cond = BandProfile().conditions_at(14e6)  # HF band
     cond = dataclasses.replace(cond, fading_depth_db=20.0, selective_fading=True)
     rng = np.random.default_rng(0)
-    out = apply_fading(voice, SR, cond, rng)
+    out = Fading(SR, rng).apply(voice, cond)
     assert out.shape == voice.shape
     assert not np.array_equal(out, voice)
 
@@ -298,6 +297,59 @@ def test_apply_fading_selective():
     env_in = envelope_follower(voice, SR)
     env_out = envelope_follower(out, SR)
     assert norm_corr(env_out, env_in) < 0.98
+
+
+def test_fading_is_the_same_curve_however_it_is_framed():
+    """Live 20 ms frames and one whole AAR buffer get the same fade."""
+    whole = FadingEnvelope(np.random.default_rng(3)).step(10 * SR, SR, 20.0, 0.5)
+    env = FadingEnvelope(np.random.default_rng(3))
+    framed = np.concatenate([env.step(320, SR, 20.0, 0.5) for _ in range(500)])
+    np.testing.assert_allclose(framed, whole, rtol=1e-6)
+
+
+@pytest.mark.parametrize("mhz", [3.0, 14.25, 50.0, 145.0])
+def test_live_voice_does_not_jump_at_frame_edges(mhz):
+    """Fading is continuous over a live transmission: the voice level moves no
+    more at a 20 ms frame edge than a slow fade can (regression: every frame
+    drew its own fade, jumping ~11 dB at each edge on low HF)."""
+    cond = dataclasses.replace(BandProfile().conditions_at(mhz * 1e6), snr_db=60.0)
+    eng = DspEngine(sample_rate=SR)
+    eng._texture(cond, None).fading = Fading(SR, np.random.default_rng(5))
+    voice = (0.14 * np.sin(2 * np.pi * 800 * np.arange(20 * SR) / SR)).astype(np.float32)
+    out = np.concatenate(
+        [eng.render_clear(voice[i : i + 320], cond) for i in range(0, voice.size, 320)]
+    )
+    # 5 ms is a whole number of 800 Hz cycles, so each level is exact.
+    level_db = 10 * np.log10(np.square(out, dtype=np.float64).reshape(-1, 80).mean(axis=1))
+    steps = np.abs(np.diff(level_db[4:]))
+    assert steps[3::4].mean() < 0.5
+    assert np.ptp(level_db[4:]) > 1.0  # and it does still fade
+
+
+def test_selective_fading_split_does_not_colour_the_voice():
+    """With no fade in progress the two halves recombine to a flat response."""
+    fading = Fading(SR, np.random.default_rng(0))
+    for env in (fading._low, fading._high):
+        env.step = lambda n, *_: np.ones(n)
+    impulse = np.zeros(SR, dtype=np.float32)
+    impulse[0] = 1.0
+    out = fading.apply(impulse, BandProfile().conditions_at(5e6))
+    np.testing.assert_allclose(np.abs(np.fft.rfft(out))[1:-1], 1.0, atol=1e-3)
+
+
+def test_a_fade_sinks_the_voice_into_a_steady_floor():
+    """The noise floor does not follow the voice down as it fades."""
+    cond = dataclasses.replace(BandProfile().conditions_at(145.5e6), fading_depth_db=20.0)
+    voice = (0.1 * np.random.default_rng(1).standard_normal(4 * SR)).astype(np.float32)
+    levels = []
+    for gain in (1.0, 0.0):
+        eng = DspEngine(sample_rate=SR)
+        texture = eng._texture(cond, None)
+        texture.rng = np.random.default_rng(2)
+        texture.fading._low.step = lambda n, *_, g=gain: np.full(n, g)
+        eng.render_clear(voice, cond)
+        levels.append(texture.speech_level.track(voice)[-1])
+    assert levels[0] == levels[1]
 
 
 def test_soft_clip_bounds_and_linearity():

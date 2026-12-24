@@ -132,18 +132,3 @@ def normalise_rms(x: np.ndarray, target: float = 1.0) -> np.ndarray:
 def soft_clip(x: np.ndarray) -> np.ndarray:
     """Tanh soft-limiter to keep renders inside [-1, 1] without harsh clipping."""
     return np.tanh(x).astype(np.float32, copy=False)
-
-
-def slow_random(n: int, sample_rate: int, rate_hz: float, rng: np.random.Generator) -> np.ndarray:
-    """A smooth, band-limited random process at ``rate_hz`` (control points
-    interpolated). Stable for any length and very low rates — used for fading
-    and other slow modulations where a low-cutoff IIR would be ill-conditioned.
-    """
-    if n == 0:
-        return np.zeros(0, dtype=np.float32)
-    step = max(1, int(sample_rate / max(rate_hz, 1e-3)))
-    n_ctrl = n // step + 2
-    ctrl = rng.standard_normal(n_ctrl)
-    x_ctrl = np.arange(n_ctrl) * step
-    x = np.arange(n)
-    return np.interp(x, x_ctrl, ctrl).astype(np.float32)

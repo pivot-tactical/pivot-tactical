@@ -13,7 +13,6 @@ import numpy as np
 from pivot.core.bands import BandConditions, net_key_for
 from pivot.core.crypto import Reception
 from pivot.dsp.digital import DigitalVoice
-from pivot.dsp.fading import apply_fading
 from pivot.dsp.filters import bandpass, normalise_rms, soft_clip
 from pivot.dsp.hash_gen import encrypted_hash
 from pivot.dsp.noise import NoiseTexture, add_noise_for_snr, idle_noise_amplitude
@@ -105,26 +104,23 @@ class DspEngine:
         """Bandpass → fading → P.372 noise (to the band SNR).
 
         ``rng`` must be the caller's own (``None`` on the live path): it decides
-        whether the noise continues the net's stream or starts a seeded one.
+        whether noise and fading continue the net's stream or start a seeded one.
         """
         sr = self.sample_rate
         x = bandpass(carrier, conditions.bandpass_low_hz, conditions.bandpass_high_hz, sr)
-        x = apply_fading(
-            x,
-            sr,
-            conditions,
-            self._rng(rng),
-        )
-        if conditions.noiseless:
-            # Leaves the net's texture alone: other listeners are hearing it,
-            # and consuming a frame here would punch a gap in their noise.
-            return x
         texture = self._texture(conditions, rng)
+        faded = texture.fading.apply(x, conditions)
+        if conditions.noiseless:
+            # Leaves the net's noise alone: other listeners are hearing it, and
+            # consuming a frame here would punch a gap in it for them.
+            return faded
         noise = texture.render(x.size, conditions)
         snr_db = conditions.snr_db
         if conditions.jammed:
             snr_db = min(snr_db, _JAM_RENDER_SNR_FLOOR_DB)
-        return add_noise_for_snr(x, noise, snr_db, texture.speech_level.track(x))
+        # The floor is set by the speech *before* fading: a fade sinks the voice
+        # into steady noise, it does not take the noise down with it.
+        return add_noise_for_snr(faded, noise, snr_db, texture.speech_level.track(x))
 
     def render_idle_noise(self, n_samples, conditions, rng=None):
         """The continuous ambient noise floor of an idle (un-keyed) channel.

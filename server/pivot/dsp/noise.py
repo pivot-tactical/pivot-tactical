@@ -29,6 +29,7 @@ from functools import lru_cache
 import numpy as np
 from scipy import signal as sp_signal
 
+from pivot.dsp.fading import Fading
 from pivot.dsp.filters import cached_butter, normalise_band, rms
 
 # --------------------------------------------------------------------------- #
@@ -254,6 +255,8 @@ class NoiseTexture:
         self._filter_zi: np.ndarray | None = None
         # Level of the station being received; see SpeechLevel.
         self.speech_level = SpeechLevel(sample_rate)
+        # Fading on that station's path to this net's listeners.
+        self.fading = Fading(sample_rate, self.rng)
 
     # -- component power envelopes ------------------------------------------ #
 
