@@ -40,7 +40,7 @@ the newest build (the version is in the release notes and shown in-app).
 
 ### Linux (x86_64)
 
-Runs on common glibc-based distributions — Ubuntu 22.04+, Debian 12+, Fedora 36+,
+Runs on common glibc-based distributions: Ubuntu 22.04+, Debian 12+, Fedora 36+,
 Linux Mint 21+, Pop!\_OS and similar.
 
 1. Download the latest
@@ -70,7 +70,7 @@ Linux Mint 21+, Pop!\_OS and similar.
   prompt for it. Plain `http://` requests to the same port are redirected to
   `https://`.
 - Trainees enter a callsign. The instructor chooses **Log in as instructor** and
-  enters the password (default `instructor` on first run — change it in Settings).
+  enters the password (default `instructor` on first run; change it in Settings).
 
 Your database, recordings and settings live in a `data` folder next to the
 program (or in `/var/lib/pivot-tactical` for the Linux service) and survive
@@ -98,8 +98,8 @@ transcribed, up to 10 minutes per transmission; a longer one still goes out live
 but only its first 10 minutes are kept.
 
 **Trainees (browser).** Enter a callsign to join, tune the radio (type any
-frequency to 100 Hz — `5.687`, `11.235` — or step up/down: 1 kHz on HF, 12.5 kHz
-on VHF/UHF), choose Plain or Cypher, and **hold PTT** to transmit.
+frequency to 100 Hz, such as `5.687` or `11.235`, or step up/down by 1 kHz on HF
+and 12.5 kHz on VHF/UHF), choose Plain or Cypher, and **hold PTT** to transmit.
 A live ops-room clock shows the configured time zone. Trainees only operate their
 own radios; they have no access to settings or logs. Whether anyone hears you
 depends on who else is tuned to your frequency and on their crypto mode.
@@ -207,8 +207,10 @@ leave out PyAV and aiortc for licensing reasons (see
   that carries radio state. A WebRTC/Opus transport (`server/pivot/audio/router.py`)
   is scaffolded but not yet in use; see [`ROADMAP.md`](ROADMAP.md).
 - **Continuous band model.** One processing chain whose noise and fading vary
-  continuously with frequency (worst at low HF, near-clean at UHF), plus per-net
-  instructor noise control (interference or cleanup per channel) and jamming.
+  continuously with frequency (worst at low HF, near-clean at UHF). The mix of
+  atmospheric, man-made and galactic noise follows ITU-R P.372-18, so low HF
+  crackles with static and UHF is a smooth hiss. The instructor can add
+  interference to a channel, clean it up, or jam it.
 - **Per-radio crypto.** Plain/Cypher is a property of each radio, persists across
   retuning, and never auto-resets. A cypher-capable set decodes plain too; only a
   plain receiver hearing a cypher transmission gets the undecodable hash.
@@ -231,9 +233,9 @@ dependency licences ship with every download.
 - [`REBUILD-LGPL.md`](REBUILD-LGPL.md) — how to substitute or rebuild the LGPL
   component, satisfying the relink obligation.
 
-The server is headless (no Qt/PySide6). The only weak-copyleft component is
-**libsndfile** (LGPL-2.1, via `soundfile`) — dynamically linked and replaceable.
+The server is headless (no Qt/PySide6). Two components are weak copyleft:
+**libsndfile** (LGPL-2.1, via `soundfile`), which is dynamically linked and
+replaceable, and **tqdm** (MPL-2.0 and MIT), which is shipped unmodified.
 No GPL/AGPL strong-copyleft library is linked into the distributed program.
 PyInstaller (GPL with a linking exception) is a build tool only and is not
-redistributed inside it. The audio engine is built entirely on numpy + scipy
-(BSD), keeping the signal path fully permissive.
+redistributed inside it. The audio engine uses only numpy and scipy (both BSD).

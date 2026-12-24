@@ -18,6 +18,7 @@ step with `server/requirements.txt` and `frontend/package.json`.
 |-------|----------|-------------------------------------|
 | Allowed (permissive) | MIT, BSD-2/3-Clause, Apache-2.0, ISC, Python-2.0 | Yes |
 | Allowed (weak copyleft, dynamic link only) | LGPL-2.1 | Yes — dynamically linked, replaceable (see `REBUILD-LGPL.md`) |
+| Allowed (weak copyleft, file level) | MPL-2.0 (tqdm) | Yes, unmodified |
 | Allowed (build tool only) | GPL-2.0-with-linking-exception (PyInstaller) | No — build tool; exception permits permissive output |
 | **Denied** | GPL-2.0, GPL-3.0, AGPL-3.0 (strong copyleft) | **Never** |
 
