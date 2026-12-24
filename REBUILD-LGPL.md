@@ -1,7 +1,7 @@
 # Rebuilding or Substituting the LGPL Component (libsndfile)
 
 PIVOT is a headless server with a browser-based UI, so it bundles **no Qt /
-PySide6**. The only weak-copyleft component in the distribution is
+PySide6**. The only LGPL component in the distribution is
 **libsndfile**, used via the `soundfile` Python package and distributed under the
 **LGPL v2.1**. The LGPL grants you the right to replace it with your own build.
 This document explains how, satisfying the project's obligations under spec
@@ -65,4 +65,4 @@ The produced `dist/PIVOT-Tactical/` tree has the same swappable layout shown abo
 - Strip the LGPL notice from the distribution.
 
 If PIVOT ever ships a **modified** libsndfile (it does not today), those
-modifications would be published under the LGPL — see spec §13.4.
+modifications would be published under the LGPL (spec §13.4).

@@ -103,7 +103,8 @@ update/downgrade/rollback/offline-import (#22–#24), and the licence policy
   aiortc needs PyAV, which release builds leave out because its wheels bundle
   GPL codecs; shipping this needs PyAV built against an LGPL-only FFmpeg.
 - Rotating-file logging configuration and audio-router log (§8.6).
-- Streaming (block-based) DSP filters for the live path; the offline/whole-buffer
-  chain is shared today (§4, §8.1).
+- Stateful voice bandpass for the live path. Noise and fading already carry over
+  from one 20 ms frame to the next, but the voice bandpass still filters each
+  frame on its own (§4, §8.1).
 - Full noise-vs-frequency curve editor in the instructor console (§7.1, post-v1
   per §11).
