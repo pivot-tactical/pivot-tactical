@@ -1,11 +1,15 @@
 """Tests for the data layer (spec §5, §9.3)."""
 
+import os
+import stat
+
 import pytest
 
 from pivot.core.bands import BandProfile, JammingSpan
 from pivot.core.crypto import Audibility, RadioMode, SyncStatus
 from pivot.db import repository as repo
 from pivot.db.config_store import ConfigStore
+from pivot.db.database import Database
 from pivot.db.migrations import CURRENT_SCHEMA_VERSION, crosses_migration_boundary, run_migrations
 from pivot.db.models import ConfigRow, EventRow, TranscriptionStatus
 
@@ -530,3 +534,24 @@ def test_run_migrations_no_op_when_already_current():
 
     resulting_version = run_migrations(engine)
     assert resulting_version == CURRENT_SCHEMA_VERSION
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")
+def test_database_files_are_owner_only(tmp_path):
+    """The config table holds the token-signing secret and the GitHub token."""
+    path = tmp_path / "pivot.db"
+    path.touch(mode=0o644)  # left by an earlier version
+    path.chmod(0o644)
+    old_umask = os.umask(0o022)
+    try:
+        for db_path in (path, tmp_path / "fresh.db"):
+            db = Database(db_path)
+            db.initialise()
+            with db.session() as s:
+                ConfigStore(s).set("github_token", "x")
+                files = list(tmp_path.glob(f"{db_path.name}*"))
+                assert db_path in files and len(files) == 3  # db, -wal, -shm
+                assert {stat.S_IMODE(f.stat().st_mode) for f in files} == {0o600}
+            db.engine.dispose()
+    finally:
+        os.umask(old_umask)
