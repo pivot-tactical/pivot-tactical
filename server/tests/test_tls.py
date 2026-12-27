@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import ipaddress
+import os
+import stat
+from pathlib import Path
 
+import pytest
 from cryptography import x509
 
 from pivot.runtime.tls import ensure_cert
@@ -54,3 +58,15 @@ def test_ensure_cert_returns_none_when_dir_cannot_be_created(tmp_path):
     blocker.write_text("not a directory")  # mkdir(tls_dir) must fail under this
 
     assert ensure_cert(blocker / "tls", "192.168.1.50") is None
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")
+def test_private_key_is_never_readable_by_other_users(tmp_path, monkeypatch):
+    # With the follow-up chmod disabled, the mode is the one the key was created with.
+    monkeypatch.setattr(Path, "chmod", lambda *a, **k: None)
+    old_umask = os.umask(0o022)
+    try:
+        _, key_path = ensure_cert(tmp_path / "tls", None)
+    finally:
+        os.umask(old_umask)
+    assert stat.S_IMODE(key_path.stat().st_mode) == 0o600

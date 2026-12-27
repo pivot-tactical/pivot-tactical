@@ -5,6 +5,7 @@ and ``synchronous=NORMAL`` so events can be flushed promptly on each keying
 (§8.3 reliability) without throttling live audio.
 """
 
+import contextlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -27,12 +28,31 @@ def _set_sqlite_pragmas(dbapi_conn, _record):  # pragma: no cover - thin glue
     cur.close()
 
 
+def _restrict_to_owner(db_path: Path) -> None:
+    """Make the database file readable by the server's own user only.
+
+    The ``config`` table holds the instructor password hash, the secret that
+    signs instructor tokens and the optional GitHub token, so with the usual
+    umask any other local user could read them and forge an instructor login.
+    The file is created here so it is never more open than this, and SQLite gives
+    the ``-wal`` / ``-shm`` files it creates the same mode as the database.
+    Files left by an earlier version are tightened. Best-effort: on platforms
+    without POSIX permissions this changes nothing.
+    """
+    with contextlib.suppress(OSError):
+        db_path.touch(mode=0o600)
+    for suffix in ("", "-wal", "-shm"):
+        with contextlib.suppress(OSError):
+            db_path.with_name(db_path.name + suffix).chmod(0o600)
+
+
 class Database:
     """Owns the engine and session factory for one data directory."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
         db_path.parent.mkdir(parents=True, exist_ok=True)
+        _restrict_to_owner(db_path)
         self.engine = create_engine(
             f"sqlite:///{db_path}",
             future=True,

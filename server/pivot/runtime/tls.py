@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import ipaddress
+import os
 from pathlib import Path
 
 from cryptography import x509
@@ -103,9 +104,12 @@ def ensure_cert(tls_dir: Path, ip: str | None) -> tuple[Path, Path] | None:
         tls_dir.mkdir(parents=True, exist_ok=True)
         cert_pem, key_pem = _generate(ip)
         cert_path.write_bytes(cert_pem)
-        key_path.write_bytes(key_pem)
+        # Create the key owner-only from the start: writing it first and tightening
+        # it afterwards leaves a moment when any local user can read it.
+        with open(key_path, "wb", opener=lambda p, flags: os.open(p, flags, 0o600)) as fh:
+            fh.write(key_pem)
         try:
-            key_path.chmod(0o600)
+            key_path.chmod(0o600)  # a key that already existed keeps its old mode
         except OSError:
             pass  # best-effort on platforms without POSIX permissions
         return cert_path, key_path
