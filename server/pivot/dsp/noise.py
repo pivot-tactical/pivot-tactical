@@ -158,6 +158,15 @@ def _buzz_cycle(sample_rate: int) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 
 
+def _ramp(start: float, stop: float, n: int) -> np.ndarray:
+    """``np.linspace(start, stop, n, endpoint=False)``, to the same bits.
+
+    Several run for every 20 ms frame of every net, and at that length most of
+    ``linspace``'s time goes on handling arguments not used here.
+    """
+    return np.arange(n) * ((stop - start) / n) + start
+
+
 class _SlowEnvelope:
     """A scalar Ornstein–Uhlenbeck process sampled once per block.
 
@@ -184,15 +193,13 @@ class _SlowEnvelope:
 
     def step(self, n: int, sample_rate: int, rng: np.random.Generator) -> np.ndarray:
         prev, now = self.advance(n, sample_rate, rng)
-        return np.linspace(prev, now, n, endpoint=False)
+        return _ramp(prev, now, n)
 
     def step_power(self, n: int, sample_rate: int, rng: np.random.Generator) -> np.ndarray:
         """The process read as decibels, returned as unit-mean power."""
         prev, now = self.advance(n, sample_rate, rng)
         mean = _lognormal_mean(self.sigma)
-        return np.linspace(
-            10.0 ** (prev / 10.0) / mean, 10.0 ** (now / 10.0) / mean, n, endpoint=False
-        )
+        return _ramp(10.0 ** (prev / 10.0) / mean, 10.0 ** (now / 10.0) / mean, n)
 
 
 class _Heterodyne:
@@ -211,8 +218,9 @@ class _Heterodyne:
     def _level(self) -> float:
         return self.amp * min(1.0, max(0.0, min(self.age_s, self.life_s) / self._FADE_S))
 
-    def render(self, n: int, sample_rate: int) -> np.ndarray:
-        t = np.arange(n) / sample_rate
+    def render(self, t: np.ndarray, sample_rate: int) -> np.ndarray:
+        """The tone at times ``t``: consecutive samples counted from zero."""
+        n = t.size
         phases = self.phase + 2.0 * np.pi * (self.freq_hz + 0.5 * self.drift_hz_s * t) * t
         dt = n / sample_rate
         self.phase += 2.0 * math.pi * (self.freq_hz + 0.5 * self.drift_hz_s * dt) * dt
@@ -221,7 +229,7 @@ class _Heterodyne:
         level = self._level()
         self.age_s += dt
         self.life_s -= dt
-        return np.linspace(level, self._level(), n, endpoint=False) * np.sin(phases)
+        return _ramp(level, self._level(), n) * np.sin(phases)
 
 
 class NoiseTexture:
@@ -294,7 +302,7 @@ class NoiseTexture:
         """The next ``n`` samples of the power-line burst envelope."""
         cycle = _buzz_cycle(self.sample_rate)
         start = self._t % cycle.size
-        return np.tile(cycle, (start + n - 1) // cycle.size + 1)[start : start + n]
+        return cycle.take(np.arange(start, start + n), mode="wrap")
 
     def _man_made_power(self, n: int) -> np.ndarray:
         """Local hash: broadband noise, power-line buzz, ignition ticks."""
@@ -334,8 +342,9 @@ class NoiseTexture:
         than re-randomising every frame."""
         while len(self._tones) < 3:
             self._tones.append(_Heterodyne(self.rng))
-        out = sum(tone.render(n, self.sample_rate) for tone in self._tones)
-        self._tones = [t for t in self._tones if t.life_s > 0.0]
+        t = np.arange(n) / self.sample_rate
+        out = sum(tone.render(t, self.sample_rate) for tone in self._tones)
+        self._tones = [tone for tone in self._tones if tone.life_s > 0.0]
         return 0.25 * out
 
     def _sweeper(self, n: int) -> np.ndarray:
