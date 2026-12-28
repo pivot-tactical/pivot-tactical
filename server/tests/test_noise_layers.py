@@ -16,7 +16,7 @@ from scipy import signal
 from pivot.core.bands import BandProfile
 from pivot.dsp.engine import DspEngine
 from pivot.dsp.filters import bandpass, rms
-from pivot.dsp.noise import NoiseTexture, SpeechLevel, noise_component_weights
+from pivot.dsp.noise import NoiseTexture, SpeechLevel, _ramp, noise_component_weights
 
 SR = 16_000
 FRAME = 320  # 20 ms
@@ -456,3 +456,11 @@ def test_speech_level_finds_a_quiet_station_and_ignores_framing():
     framed = SpeechLevel(SR)
     parts = [framed.track(voice[i : i + FRAME]) for i in range(0, voice.size, FRAME)]
     np.testing.assert_allclose(np.concatenate(parts), whole)
+
+
+def test_ramp_is_linspace_to_the_bit():
+    rng = np.random.default_rng(5)
+    for n in (1, 7, 320, 1600):
+        for start, stop in [(0.0, 0.0), (0.4, 0.4), *rng.normal(size=(200, 2)).tolist()]:
+            expected = np.linspace(start, stop, n, endpoint=False)
+            np.testing.assert_array_equal(_ramp(start, stop, n), expected)
