@@ -355,8 +355,11 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--green); }
 .tbl .input { padding: 4px 6px; }
 
 /* Radios tab fills the body so the radio cards and the event log share the
-   height; the cards grid scrolls if it gets tall, the log stays visible. */
-.radios-layout { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; }
+   height; the cards grid scrolls if it gets tall, the log stays visible.
+   The minimum leaves room for a whole card above the log: on a laptop-height
+   window the cards were squeezed to a ~25px sliver with the PTT out of sight.
+   Below it the console body scrolls instead. */
+.radios-layout { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 740px; }
 
 /* Instructor radios rendered as trainee-style cards (one per radio). Each card
    is laid out horizontally — controls on the left, PTT as a tall button on the
@@ -432,7 +435,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--green); }
   /* The stacked cards are too tall to share one screen with the event log:
      pinned to the body height, the cards' scroll area was squeezed to a
      ~25px sliver. Let the tab grow and the console body scroll instead. */
-  .radios-layout { height: auto; }
+  .radios-layout { height: auto; min-height: 0; }
   .instr-radios { overflow-y: visible; }
 }
 
