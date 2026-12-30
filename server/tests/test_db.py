@@ -10,7 +10,7 @@ from pivot.core.crypto import Audibility, RadioMode, SyncStatus
 from pivot.db import repository as repo
 from pivot.db.config_store import ConfigStore
 from pivot.db.database import Database
-from pivot.db.migrations import CURRENT_SCHEMA_VERSION, crosses_migration_boundary, run_migrations
+from pivot.db.migrations import CURRENT_SCHEMA_VERSION, run_migrations
 from pivot.db.models import ConfigRow, EventRow, TranscriptionStatus
 
 
@@ -294,12 +294,6 @@ def test_reconcile_orphan_transcriptions(database, settings):
         assert repo.reconcile_orphan_transcriptions(s, settings.recordings_dir) == 1
     with database.session() as s:
         assert repo.get_event(s, eid).transcription_status is TranscriptionStatus.SKIPPED
-
-
-def test_migration_boundary_check():
-    assert crosses_migration_boundary(2, 1) is True
-    assert crosses_migration_boundary(1, 1) is False
-    assert crosses_migration_boundary(1, 2) is False
 
 
 def test_v2_migration_adds_net_scenarios_column_idempotently():

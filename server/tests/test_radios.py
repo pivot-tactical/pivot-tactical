@@ -22,6 +22,11 @@ def make_radio(rid, freq_hz, mode=RadioMode.PLAIN, owner=None, instructor=False)
     )
 
 
+def heard_by(reg, rid):
+    """What ``rid`` hears right now, from its net's render map."""
+    return reg.render_map_for_net(reg.get(rid).frequency_hz)[rid]
+
+
 def test_same_frequency_is_same_net():
     reg = RadioRegistry()
     reg.add(make_radio("a", 14_250_000))
@@ -34,8 +39,8 @@ def test_same_frequency_is_same_net():
 def test_tuning_grid_merges_near_frequencies():
     reg = RadioRegistry(tuning_step_hz=100.0)
     # 14_250_010 quantises to the same channel as 14_250_000.
-    assert reg.same_net(14_250_000, 14_250_010)
-    assert not reg.same_net(14_250_000, 14_260_000)
+    assert reg.net_key(14_250_000) == reg.net_key(14_250_010)
+    assert reg.net_key(14_250_000) != reg.net_key(14_260_000)
 
 
 def test_emergent_net_no_preset_channels():
@@ -43,10 +48,10 @@ def test_emergent_net_no_preset_channels():
     reg = RadioRegistry()
     reg.add(make_radio("a", 14_250_000))
     reg.add(make_radio("b", 7_100_000))
-    assert reg.render_for("a") is Reception.SILENCE
+    assert heard_by(reg, "a") is Reception.SILENCE
     reg.begin_key("b", "evt-b", crypto_enabled=False)
     # b is on a different net; a still hears nothing.
-    assert reg.render_for("a") is Reception.SILENCE
+    assert heard_by(reg, "a") is Reception.SILENCE
 
 
 def test_plain_tx_heard_clear_on_net():
@@ -54,8 +59,8 @@ def test_plain_tx_heard_clear_on_net():
     reg.add(make_radio("tx", 14_250_000))
     reg.add(make_radio("rx", 14_250_000))
     reg.begin_key("tx", "evt", crypto_enabled=False)
-    assert reg.render_for("rx") is Reception.CLEAR
-    assert reg.render_for("tx") is Reception.SILENCE  # keyed -> deaf
+    assert heard_by(reg, "rx") is Reception.CLEAR
+    assert heard_by(reg, "tx") is Reception.SILENCE  # keyed -> deaf
 
 
 def test_cypher_tx_plain_rx_hears_hash():
@@ -64,7 +69,7 @@ def test_cypher_tx_plain_rx_hears_hash():
     reg.add(make_radio("rx", 14_250_000, mode=RadioMode.PLAIN))
     reg.begin_key("tx", "evt", crypto_enabled=True)
     reg.sync_complete("tx")  # on air after sync
-    assert reg.render_for("rx") is Reception.HASH
+    assert heard_by(reg, "rx") is Reception.HASH
 
 
 def test_cypher_sync_not_on_air_until_complete():
@@ -74,9 +79,9 @@ def test_cypher_sync_not_on_air_until_complete():
     applies = reg.begin_key("tx", "evt", crypto_enabled=True)
     assert applies is True
     # During sync the station is not yet on air, so rx hears nothing.
-    assert reg.render_for("rx") is Reception.SILENCE
+    assert heard_by(reg, "rx") is Reception.SILENCE
     reg.sync_complete("tx")
-    assert reg.render_for("rx") is Reception.HASH
+    assert heard_by(reg, "rx") is Reception.HASH
 
 
 def test_plain_keying_skips_sync():
@@ -102,7 +107,7 @@ def test_plain_collision_render():
     reg.add(make_radio("rx", 14_250_000))
     reg.begin_key("a", "ea", crypto_enabled=False)
     reg.begin_key("b", "eb", crypto_enabled=False)
-    assert reg.render_for("rx") is Reception.PLAIN_COLLISION
+    assert heard_by(reg, "rx") is Reception.PLAIN_COLLISION
 
 
 def test_cypher_collision_render():
@@ -114,7 +119,7 @@ def test_cypher_collision_render():
     reg.sync_complete("a")
     reg.begin_key("b", "eb")
     reg.sync_complete("b")
-    assert reg.render_for("rx") is Reception.CRYPTO_JAM
+    assert heard_by(reg, "rx") is Reception.CRYPTO_JAM
 
 
 def test_cannot_retune_while_on_air():

@@ -1,8 +1,8 @@
 """PIVOT — Procedural Interactive Voice Operations Trainer (Tactical).
 
 A self-hosted, LAN-only radio voice-procedure trainer. This package is the
-headless server runtime: FastAPI API + WebSocket signalling, the WebRTC audio
-router, the DSP engine, faster-whisper transcription, and the SQLite data layer.
+headless server runtime: FastAPI API, WebSocket signalling and live
+audio, the DSP engine, faster-whisper transcription, and the SQLite data layer.
 Both the instructor (password-authenticated) and the trainees connect from a web
 browser over the LAN.
 

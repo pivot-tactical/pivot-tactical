@@ -468,9 +468,6 @@ class BandProfile:
 
     # -- per-net scenario overrides ----------------------------------------- #
 
-    def net_scenario_at(self, freq_hz: float) -> NetScenario | None:
-        return self.net_scenarios.get(net_key_for(freq_hz))
-
     def set_net_scenario(
         self,
         freq_hz: float,

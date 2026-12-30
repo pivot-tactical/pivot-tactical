@@ -46,26 +46,6 @@ def lowpass(x: np.ndarray, cutoff_hz: float, sample_rate: int, order: int = 4) -
     return _safe_filtfilt(sos, x)
 
 
-def highpass(x: np.ndarray, cutoff_hz: float, sample_rate: int, order: int = 4) -> np.ndarray:
-    if x.size == 0:
-        return x
-    nyq = sample_rate / 2.0
-    wc = max(1e-4, min(cutoff_hz / nyq, 0.999))
-    sos = cached_butter(order, wc, btype="high", output="sos")
-    return _safe_filtfilt(sos, x)
-
-
-def bandstop(
-    x: np.ndarray, low_hz: float, high_hz: float, sample_rate: int, order: int = 2
-) -> np.ndarray:
-    """Notch used to approximate frequency-selective fading (§4.1.1)."""
-    if x.size == 0:
-        return x
-    wl, wh = normalise_band(low_hz, high_hz, sample_rate)
-    sos = cached_butter(order, (wl, wh), btype="bandstop", output="sos")
-    return _safe_filtfilt(sos, x)
-
-
 def _safe_filtfilt(sos: np.ndarray, x: np.ndarray) -> np.ndarray:
     """filtfilt requires a minimum length; fall back to one-pass for short input."""
     # padlen default is 3 * (2*len(sos)+1); guard short buffers.

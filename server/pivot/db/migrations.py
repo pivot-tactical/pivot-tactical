@@ -3,9 +3,9 @@
 The current schema version is stored in the ``config`` table under
 ``schema_version``. On startup of a (possibly newer) build, any migrations with a
 target version greater than the stored version are applied in order. Downgrades
-are supported by keeping data outside the swap folder; the update manager warns
-and offers a backup before crossing a migration boundary (§3.7.9) — that policy
-check lives in :mod:`pivot.updates`, this module only moves the schema forward.
+are supported by keeping data outside the swap folder; the instructor
+console warns that one may cross a schema change (§3.7.9). This module only moves
+the schema forward.
 
 For v1.0 the baseline schema (version 1) is created directly from the ORM
 metadata, so there are no incremental steps yet. New migrations are appended to
@@ -101,12 +101,3 @@ def run_migrations(engine: Engine) -> int:
                 _write_schema_version(conn, target)
                 current = target
         return current
-
-
-def crosses_migration_boundary(from_version: int, to_version: int) -> bool:
-    """True if downgrading ``from_version`` → ``to_version`` crosses a migration.
-
-    Used by the update manager to decide whether to warn and offer a backup
-    before a downgrade (§3.7.9).
-    """
-    return to_version < from_version

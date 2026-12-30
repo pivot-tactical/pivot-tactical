@@ -443,9 +443,9 @@ def test_aar_rerender_clean_and_dirty(manager):
 
 
 def test_scenario_jamming(manager):
-    manager.toggle_jamming(14_200_000, 14_300_000, on=True)
+    manager.set_jamming([(14_200_000, 14_300_000)])
     assert manager.band_profile.conditions_at(14_250_000).jammed is True
-    manager.toggle_jamming(14_200_000, 14_300_000, on=False)
+    manager.set_jamming(None)
     assert manager.band_profile.conditions_at(14_250_000).jammed is False
 
 
@@ -517,7 +517,8 @@ def test_trainee_can_run_several_radios_on_independent_nets(manager):
     assert manager.registry.get("t-1").frequency_hz == 7_100_000.0
     assert manager.registry.get("t-1#2").frequency_hz == 145_500_000.0
     # Independent nets: neither radio is a listener on the other's channel.
-    assert not manager.registry.same_net(7_100_000.0, 145_500_000.0)
+    net_key = manager.registry.net_key
+    assert net_key(7_100_000.0) != net_key(145_500_000.0)
 
     # Keying one leaves the other idle.
     manager.ptt_start("t-1#2")

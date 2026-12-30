@@ -3,9 +3,7 @@ import pytest
 
 from pivot.dsp.filters import (
     bandpass,
-    bandstop,
     cached_butter,
-    highpass,
     lowpass,
     normalise_rms,
     rms,
@@ -114,27 +112,6 @@ def test_normalise_rms_very_quiet():
     assert np.array_equal(out, x)
 
 
-def test_highpass_attenuates_low_frequencies():
-    t = np.arange(SR) / SR
-    low_freq = np.sin(2 * np.pi * 100 * t)  # 100 Hz
-    high_freq = np.sin(2 * np.pi * 5000 * t)  # 5000 Hz
-    signal = low_freq + high_freq
-
-    filtered = highpass(signal, cutoff_hz=1000, sample_rate=SR)
-
-    fft_original = np.abs(np.fft.rfft(signal))
-    fft_filtered = np.abs(np.fft.rfft(filtered))
-
-    orig_low = np.max(fft_original[90:110])
-    orig_high = np.max(fft_original[4990:5010])
-
-    filt_low = np.max(fft_filtered[90:110])
-    filt_high = np.max(fft_filtered[4990:5010])
-
-    assert filt_low < orig_low * 0.1, "Low frequency was not significantly attenuated"
-    assert filt_high > orig_high * 0.9, "High frequency was significantly attenuated"
-
-
 def test_lowpass_attenuates_high_frequencies():
     t = np.arange(SR) / SR
     low_freq = np.sin(2 * np.pi * 100 * t)  # 100 Hz
@@ -154,31 +131,6 @@ def test_lowpass_attenuates_high_frequencies():
 
     assert filt_high < orig_high * 0.1, "High frequency was not significantly attenuated"
     assert filt_low > orig_low * 0.9, "Low frequency was significantly attenuated"
-
-
-def test_bandstop_attenuates_mid_frequencies():
-    t = np.arange(SR) / SR
-    low_freq = np.sin(2 * np.pi * 100 * t)  # 100 Hz
-    mid_freq = np.sin(2 * np.pi * 1000 * t)  # 1000 Hz
-    high_freq = np.sin(2 * np.pi * 5000 * t)  # 5000 Hz
-    signal = low_freq + mid_freq + high_freq
-
-    filtered = bandstop(signal, low_hz=800, high_hz=1200, sample_rate=SR)
-
-    fft_original = np.abs(np.fft.rfft(signal))
-    fft_filtered = np.abs(np.fft.rfft(filtered))
-
-    orig_low = np.max(fft_original[90:110])
-    orig_mid = np.max(fft_original[990:1010])
-    orig_high = np.max(fft_original[4990:5010])
-
-    filt_low = np.max(fft_filtered[90:110])
-    filt_mid = np.max(fft_filtered[990:1010])
-    filt_high = np.max(fft_filtered[4990:5010])
-
-    assert filt_mid < orig_mid * 0.1, "Mid frequency was not significantly attenuated"
-    assert filt_low > orig_low * 0.9, "Low frequency was significantly attenuated"
-    assert filt_high > orig_high * 0.9, "High frequency was significantly attenuated"
 
 
 def test_bandpass_attenuates_out_of_band_frequencies():
@@ -208,51 +160,19 @@ def test_bandpass_attenuates_out_of_band_frequencies():
 
 def test_filters_handle_empty_arrays():
     empty = np.array([], dtype=np.float32)
-    assert highpass(empty, 1000, SR).size == 0
     assert lowpass(empty, 1000, SR).size == 0
     assert bandpass(empty, 800, 1200, SR).size == 0
-    assert bandstop(empty, 800, 1200, SR).size == 0
 
 
-def test_bandstop_short_input():
+def test_bandpass_short_input():
     # Test fallback to sosfilt for short arrays in _safe_filtfilt
     # _safe_filtfilt padlen default is 3 * (2 * sos.shape[0] + 1)
     # For order=2, sos.shape[0] should be 1, so padlen = 9
     # If len <= 9, it falls back to sosfilt. Let's use len=8.
     short_input = np.ones(8, dtype=np.float32)
-    filtered = bandstop(short_input, low_hz=800, high_hz=1200, sample_rate=SR, order=2)
+    filtered = bandpass(short_input, low_hz=800, high_hz=1200, sample_rate=SR, order=2)
     assert filtered.shape == (8,)
     # Just checking it returns an array of the same shape without crashing
-
-
-def test_bandstop_frequency_rejection():
-    """Verify correct frequency rejection for bandstop (notch) filter."""
-    t = np.arange(SR) / SR
-    # Passband low, stopband, passband high
-    f_pass1 = 500
-    f_stop = 1500
-    f_pass2 = 3000
-
-    s_pass1 = np.sin(2 * np.pi * f_pass1 * t)
-    s_stop = np.sin(2 * np.pi * f_stop * t)
-    s_pass2 = np.sin(2 * np.pi * f_pass2 * t)
-
-    signal = s_pass1 + s_stop + s_pass2
-
-    # Notch out 1000 - 2000 Hz
-    filtered = bandstop(signal, low_hz=1000, high_hz=2000, sample_rate=SR, order=4)
-
-    fft_in = np.abs(np.fft.rfft(signal))
-    fft_out = np.abs(np.fft.rfft(filtered))
-
-    # Verify passband low is preserved (> 90%)
-    assert fft_out[f_pass1] > fft_in[f_pass1] * 0.90
-
-    # Verify stopband is attenuated (< 5%)
-    assert fft_out[f_stop] < fft_in[f_stop] * 0.05
-
-    # Verify passband high is preserved (> 90%)
-    assert fft_out[f_pass2] > fft_in[f_pass2] * 0.90
 
 
 @pytest.mark.parametrize(

@@ -28,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlparse
@@ -278,17 +278,6 @@ class Release:
         )
 
 
-@dataclass
-class UpdatePlan:
-    """A resolved intent to move to ``target`` from ``current`` (§3.7.5)."""
-
-    target: Release
-    current_version: str
-    standing: ReleaseStanding
-    crosses_schema_boundary: bool = False
-    warnings: list[str] = field(default_factory=list)
-
-
 def order_releases(releases: list[Release]) -> list[Release]:
     """Newest first by semantic version; unparseable tags sort last (§3.7.3)."""
 
@@ -413,29 +402,6 @@ class UpdateManager:
             r for r in self.list_releases(raw) if classify_release(r, cur) is ReleaseStanding.NEWER
         ]
 
-    def plan(self, target: Release, schema_versions: tuple[int, int] | None = None) -> UpdatePlan:
-        """Build an :class:`UpdatePlan`, warning on a schema-boundary downgrade."""
-        cur = SemVer.parse(self.current_version)
-        standing = classify_release(target, cur)
-        warnings: list[str] = []
-        crosses = False
-        if standing is ReleaseStanding.OLDER and schema_versions is not None:
-            from pivot.db.migrations import crosses_migration_boundary
-
-            crosses = crosses_migration_boundary(schema_versions[0], schema_versions[1])
-            if crosses:
-                warnings.append(
-                    "This downgrade crosses a database schema migration. A one-off "
-                    "data backup is recommended before proceeding (spec §3.7.9)."
-                )
-        return UpdatePlan(
-            target=target,
-            current_version=self.current_version,
-            standing=standing,
-            crosses_schema_boundary=crosses,
-            warnings=warnings,
-        )
-
     # -- retained versions / rollback (§3.7.7) ----------------------------- #
     #
     # Side-by-side model: every installed version is a full ``app-<ver>`` folder
@@ -451,9 +417,6 @@ class UpdateManager:
     def _prune_retained(self) -> None:
         # Keep the newest N installed versions (the active one is always kept).
         self.layout.prune(self.retained_count)
-
-    def can_rollback(self) -> bool:
-        return len(self.retained_versions()) > 0
 
     def retained_details(self) -> list[dict]:
         """Retained versions with their on-disk size, newest first (§3.7.7).
@@ -616,12 +579,6 @@ class UpdateManager:
                     return Path(staged)
             asset_path = _with_sharing_retry(lambda: self.download(release, token, progress_cb))
             return _with_sharing_retry(lambda: self.stage(asset_path, release))
-
-    # -- offline import (§3.7.6) ------------------------------------------- #
-
-    def verify_import_package(self, package: Path, expected_sha256: str) -> bool:
-        """Verify a manually-transferred package before applying it (§3.7.6)."""
-        return verify_sha256(package, expected_sha256)
 
     # -- pending-update marker (§3.7.5) ------------------------------------ #
 

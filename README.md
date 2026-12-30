@@ -187,14 +187,14 @@ Requires Python 3.11+ and Node.js 22.
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..   # served by the Python server
-pip install -e "./server[audio,transcription,dev]"
+pip install -e "./server[transcription,dev]"
 python -m pivot                                    # then open the printed address
 ```
 
 Tests: `pytest` in `server/` and `npm test` in `frontend/`. Lint with
-`ruff check server/pivot`. The `audio` and `transcription` extras pull in
-aiortc/PyAV and faster-whisper; the test suite runs without them. Release builds
-leave out PyAV and aiortc for licensing reasons (see
+`ruff check server/pivot`. The `transcription` extra pulls in
+faster-whisper, which brings PyAV; the test suite runs without it. Release builds
+leave out PyAV for licensing reasons (see
 [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md)). Without the
 `transcription` extra, transmissions are recorded but not transcribed.
 
@@ -204,8 +204,7 @@ leave out PyAV and aiortc for licensing reasons (see
   receivers on the same frequency (clear voice, encrypted hash, or a garbled
   collision), so the server renders audio separately for each listener. Voice
   travels between browser and server as 16 kHz mono PCM over the same WebSocket
-  that carries radio state. A WebRTC/Opus transport (`server/pivot/audio/router.py`)
-  is scaffolded but not yet in use; see [`ROADMAP.md`](ROADMAP.md).
+  that carries radio state.
 - **Continuous band model.** One processing chain whose noise and fading vary
   continuously with frequency (worst at low HF, near-clean at UHF). The mix of
   atmospheric, man-made and galactic noise follows ITU-R P.372-18, so low HF

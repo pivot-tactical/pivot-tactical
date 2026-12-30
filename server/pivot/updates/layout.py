@@ -180,9 +180,6 @@ class Layout:
         exe = self.app_dir(tag) / exe_name
         return exe if exe.exists() else None
 
-    def current_exe(self, exe_name: str) -> Path:
-        return self.current_link / exe_name
-
     # -- mutations --------------------------------------------------------- #
 
     def place_version(self, tag: str, bundle_root: Path) -> Path:
