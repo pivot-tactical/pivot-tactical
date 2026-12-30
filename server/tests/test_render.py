@@ -1,7 +1,6 @@
 import io
 import json
 import numpy as np
-import pytest
 import soundfile as sf
 from unittest.mock import MagicMock
 
