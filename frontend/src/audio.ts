@@ -218,7 +218,8 @@ export class AudioIO {
     const ctx = this.ctx;
     const p = (async () => {
       await ctx.audioWorklet.addModule("/pivot-mic-worklet.js");
-      await ctx.audioWorklet.addModule("/pivot-player-worklet.js");
+      // Bump v when the message format changes, so a cached copy is not used.
+      await ctx.audioWorklet.addModule("/pivot-player-worklet.js?v=2");
       if (this.ctx !== ctx) throw new DOMException("Audio setup was cancelled", "AbortError");
       this.player = new AudioWorkletNode(ctx, "pivot-player");
       this.player.connect(ctx.destination);
@@ -361,7 +362,7 @@ export class AudioIO {
     if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
     const gain = radioId ? this.volumes.get(radioId) ?? this.defaultVolume : this.defaultVolume;
     const f32 = pcm16ToFloat(pcm, gain);
-    this.player.port.postMessage(f32, [f32.buffer]);
+    this.player.port.postMessage({ radioId: radioId ?? "", frame: f32 }, [f32.buffer]);
   }
 
   private releaseMic(): void {
