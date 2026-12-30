@@ -227,6 +227,16 @@ export const api = {
         tag, asset_url: assetUrl, sha256_url: sha256Url, sig_url: sigUrl, asset_name: assetName,
       }),
     }),
+  // Offline import: upload a release archive with the contents of its .sig file.
+  importUpdate: async (file: File, signature: string) =>
+    jsonFetch<{ staged: boolean; tag: string; older: boolean; restart_required: boolean }>(
+      `/api/admin/updates/import?name=${encodeURIComponent(file.name)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream", "X-Pivot-Signature": signature },
+        body: file,
+      }
+    ),
   // Roll back to a retained version (instant, offline downgrade). Omit `tag` to
   // roll back to the most recent retained version. Applied on the next restart.
   rollbackUpdate: (tag?: string) =>

@@ -129,11 +129,6 @@ def test_plain_collision_later_keyer_is_still_plain_collision():
     assert classify_audibility(out) is Audibility.PLAIN_COLLISION
 
 
-def test_mode_toggle():
-    assert P.toggled() is C
-    assert C.toggled() is P
-
-
 def test_sync_status_values():
     assert SyncStatus.COMPLETED.value == "Completed"
     assert SyncStatus.ABORTED.value == "Aborted"

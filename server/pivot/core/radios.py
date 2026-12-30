@@ -11,7 +11,7 @@ modelling real radio selectivity without fragile float-equality. The grid step
 is configurable.
 
 This is live, in-memory state (mirrors the transient ``radio_state`` table,
-§5.1). The audio router and session manager drive transmit timing; this registry
+§5.1). The session manager drives transmit timing; this registry
 answers "who is on this net, who is keyed, and what does each listener hear".
 """
 
@@ -78,9 +78,6 @@ class RadioRegistry:
     def net_key(self, freq_hz: float) -> int:
         """Quantise a frequency to its net/channel index."""
         return round(freq_hz / self.tuning_step_hz)
-
-    def same_net(self, a_hz: float, b_hz: float) -> bool:
-        return self.net_key(a_hz) == self.net_key(b_hz)
 
     # -- registration ------------------------------------------------------ #
 
@@ -174,25 +171,15 @@ class RadioRegistry:
 
     # -- render decisions -------------------------------------------------- #
 
-    def render_for(self, radio_id: str) -> Reception:
-        """What ``radio_id`` hears right now, per the crypto/collision rules."""
-        r = self._require(radio_id)
-        others = self.active_transmitters_on_net(r.frequency_hz, exclude=radio_id)
-        return resolve_listener(
-            rx_mode=r.mode,
-            active_tx_modes=[t.mode for t in others],
-            listener_is_transmitting=r.transmitting,
-        )
-
     def render_map_for_net(self, freq_hz: float) -> dict[str, Reception]:
         """Map of radio_id -> Reception for every radio on the net.
 
-        The audio router groups identical Receptions into one encoded stream
+        The session manager groups identical Receptions into one encoded stream
         (the fan-out optimisation, §6.3 / Appendix A.4).
         """
         # Called per 20 ms frame per transmitter, so scan the registry once and
         # derive each listener's "other on-air stations" from that one pass
-        # rather than re-scanning every radio per listener (as render_for does).
+        # rather than re-scanning every radio per listener.
         on_net = self.radios_on_net(freq_hz)
         on_air = [r for r in on_net if r.on_air]
         result: dict[str, Reception] = {}

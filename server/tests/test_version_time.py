@@ -44,6 +44,23 @@ def test_gen_buildinfo_render_embeds_optional_version():
     assert 'VERSION = "1.0.0-dev.42"' in pre
 
 
+def test_bundle_manifest_is_what_offline_import_reads(tmp_path, monkeypatch):
+    import importlib.util
+    import pathlib
+
+    from pivot.updates import manager
+
+    path = pathlib.Path(__file__).resolve().parents[2] / "packaging" / "gen_buildinfo.py"
+    spec = importlib.util.spec_from_file_location("gen_buildinfo", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    monkeypatch.setattr(manager, "default_asset_pattern", lambda: "linux-x86_64")
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    mod.write_bundle_manifest(tmp_path, "1.0.0-dev.42")
+    assert manager._read_bundle_version(tmp_path) == SemVer.parse("1.0.0-dev.42")
+
+
 def test_prerelease_sorts_below_release():
     # A pre-release precedes its release (SemVer §11, used by update ordering).
     assert SemVer.parse("1.0.0-rc.1") < SemVer.parse("1.0.0")
@@ -59,11 +76,6 @@ def test_build_metadata_ignored_for_precedence():
 def test_try_parse_returns_none_on_garbage():
     assert SemVer.try_parse("not-a-version") is None
     assert SemVer.try_parse("1.2.3") is not None
-
-
-def test_is_prerelease_flag():
-    assert SemVer.parse("1.0.0-rc.1").is_prerelease
-    assert not SemVer.parse("1.0.0").is_prerelease
 
 
 def test_utc_roundtrip():

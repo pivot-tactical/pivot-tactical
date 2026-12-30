@@ -4,7 +4,7 @@ The defining constraint (Appendix A.1): a single transmission must be heard
 differently by different receivers on the same frequency. The server is the one
 audio endpoint and renders exactly what each listener should hear.
 
-This module is the *pure* core of that render loop — no aiortc, no I/O — so it is
+This module is the *pure* core of that render loop — no I/O — so it is
 unit-testable:
 
 * :func:`group_renders` implements the **fan-out optimisation** (A.4): listeners
@@ -13,8 +13,8 @@ unit-testable:
 * :func:`render_net_frame` produces one audio frame per distinct render from the
   active transmitters' clean frames, using the DSP engine.
 
-:mod:`pivot.audio.router` wraps this with WebRTC peer connections and Opus
-encode.
+:class:`~pivot.runtime.manager.SessionManager` calls it for each live frame and
+sends the results to browsers over the WebSocket.
 """
 
 import numpy as np

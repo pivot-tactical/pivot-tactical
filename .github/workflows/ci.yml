@@ -41,8 +41,8 @@ jobs:
       - name: Install (base runtime deps + test tools)
         run: |
           python -m pip install --upgrade pip
-          # Base deps are all permissive/testable; native extras (aiortc,
-          # faster-whisper) are intentionally NOT installed here.
+          # Base deps are all permissive/testable; the native extra
+          # (faster-whisper) is intentionally NOT installed here.
           # The [dev] extra is the single source of truth for the test/lint
           # tool versions — installing them loose here let CI drift onto a
           # newer ruff than developers had, which silently changed the lint

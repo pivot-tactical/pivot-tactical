@@ -62,7 +62,7 @@ def test_negative_interference_cleans_the_channel():
 def test_cleanup_is_a_real_override_not_a_default():
     profile = BandProfile()
     profile.set_net_scenario(NET_A, interference=-0.5)
-    s = profile.net_scenario_at(NET_A)
+    s = profile.net_scenarios.get(net_key_for(NET_A))
     assert s is not None and not s.is_default
     # And it round-trips through persistence like any other override.
     restored = BandProfile.net_scenarios_from_json(profile.net_scenarios_to_json())
@@ -80,9 +80,9 @@ def test_net_jam_flags_only_its_net():
 def test_default_override_is_dropped():
     profile = BandProfile()
     profile.set_net_scenario(NET_A, interference=0.5, jammed=True)
-    assert profile.net_scenario_at(NET_A) is not None
+    assert profile.net_scenarios.get(net_key_for(NET_A)) is not None
     profile.set_net_scenario(NET_A, interference=0.0, jammed=False)
-    assert profile.net_scenario_at(NET_A) is None
+    assert profile.net_scenarios.get(net_key_for(NET_A)) is None
     assert profile.net_scenarios == {}
 
 
@@ -90,7 +90,7 @@ def test_partial_update_keeps_other_fields():
     profile = BandProfile()
     profile.set_net_scenario(NET_A, interference=0.7)
     profile.set_net_scenario(NET_A, jammed=True)
-    s = profile.net_scenario_at(NET_A)
+    s = profile.net_scenarios.get(net_key_for(NET_A))
     assert s is not None
     assert s.interference == pytest.approx(0.7)
     assert s.jammed is True
@@ -177,7 +177,7 @@ def test_band_profile_row_roundtrips_net_scenarios(database):
         repo.save_band_profile(s, profile)
     with database.session() as s:
         loaded = repo.load_band_profile(s)
-    scenario = loaded.net_scenario_at(NET_A)
+    scenario = loaded.net_scenarios.get(net_key_for(NET_A))
     assert scenario is not None
     assert scenario.interference == pytest.approx(0.3)
     assert scenario.jammed is True

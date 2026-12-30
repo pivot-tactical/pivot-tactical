@@ -86,7 +86,12 @@ runs:
 
     - name: Build with PyInstaller
       shell: bash
-      run: pyinstaller --noconfirm packaging/pivot.spec
+      env:
+        PIVOT_BUILD_VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        pyinstaller --noconfirm packaging/pivot.spec
+        # Lets an offline import read the version from the signed archive.
+        python packaging/gen_buildinfo.py --bundle dist/PIVOT-Tactical
 
     # --- package the portable bundle (version-agnostic name) ---
     - name: Package (Windows)

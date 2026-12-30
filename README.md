@@ -152,9 +152,13 @@ restarts, so it never interrupts a running exercise:
   to the latest, update to a chosen release, or **downgrade** to an older one.
 - **Roll back to previous** switches back to the last version you ran, with no
   download or internet needed.
-- **Offline import** lets fully air-gapped sites apply a release package copied in
-  on removable media. Every package is verified by SHA-256 before it is applied,
-  and downloaded updates must also carry a valid Ed25519 signature.
+- **Import update from file** lets air-gapped sites update with no internet. On
+  another computer, download the package for the server's system
+  (`PIVOT-Tactical-win64.zip` or `PIVOT-Tactical-linux-x86_64.tar.gz`) and the
+  matching `.sig` file from the release, copy them over, and select both files.
+  Releases from before this feature can't be imported.
+- Every update, downloaded or imported, must carry a valid Ed25519 signature.
+  Downloads are also checked by SHA-256.
 - **Channels.** Settings → Updates offers _Stable only_ (default) or _Include
   prereleases_. Normal users stay on stable; testers can opt into the automatic
   `-dev.N` prerelease builds produced for each change (and turn on auto-update).
@@ -187,14 +191,14 @@ Requires Python 3.11+ and Node.js 22.
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..   # served by the Python server
-pip install -e "./server[audio,transcription,dev]"
+pip install -e "./server[transcription,dev]"
 python -m pivot                                    # then open the printed address
 ```
 
 Tests: `pytest` in `server/` and `npm test` in `frontend/`. Lint with
-`ruff check server/pivot`. The `audio` and `transcription` extras pull in
-aiortc/PyAV and faster-whisper; the test suite runs without them. Release builds
-leave out PyAV and aiortc for licensing reasons (see
+`ruff check server/pivot`. The `transcription` extra pulls in
+faster-whisper, which brings PyAV; the test suite runs without it. Release builds
+leave out PyAV for licensing reasons (see
 [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md)). Without the
 `transcription` extra, transmissions are recorded but not transcribed.
 
@@ -204,8 +208,7 @@ leave out PyAV and aiortc for licensing reasons (see
   receivers on the same frequency (clear voice, encrypted hash, or a garbled
   collision), so the server renders audio separately for each listener. Voice
   travels between browser and server as 16 kHz mono PCM over the same WebSocket
-  that carries radio state. A WebRTC/Opus transport (`server/pivot/audio/router.py`)
-  is scaffolded but not yet in use; see [`ROADMAP.md`](ROADMAP.md).
+  that carries radio state.
 - **Continuous band model.** One processing chain whose noise and fading vary
   continuously with frequency (worst at low HF, near-clean at UHF). The mix of
   atmospheric, man-made and galactic noise follows ITU-R P.372-18, so low HF

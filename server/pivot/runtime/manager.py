@@ -649,8 +649,8 @@ class SessionManager:
     def split_rx_noise(self, render_map: dict, conditions):
         """Partition a net's render map into render passes: listeners hearing
         the channel as it is, and radios whose noise toggle is off hearing it
-        noiseless. Most frames have no toggled radio and stay one pass. Shared
-        with the WebRTC router's render loop."""
+        noiseless. Most frames have no toggled radio and stay one
+        pass."""
         quiet = {rid: rec for rid, rec in render_map.items() if self._rx_noise_off(rid)}
         if not quiet:
             return [(render_map, conditions)]
@@ -875,15 +875,6 @@ class SessionManager:
             "scenario_event",
             {"jamming": [[j.low_hz, j.high_hz] for j in self.band_profile.jamming]},
         )
-
-    def toggle_jamming(self, low_hz: float, high_hz: float, on: bool) -> None:
-        spans = [(j.low_hz, j.high_hz) for j in self.band_profile.jamming]
-        span = (low_hz, high_hz)
-        if on and span not in spans:
-            spans.append(span)
-        elif not on and span in spans:
-            spans.remove(span)
-        self.set_jamming(spans)
 
     def inject_noise_burst(self, low_hz: float, high_hz: float) -> None:
         """Instant noise burst on a frequency/span (§3.1.5)."""

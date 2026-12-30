@@ -211,7 +211,6 @@ def test_retained_versions_and_rollback(tmp_path):
     mgr = UpdateManager("1.1.0", versions_dir=versions, retained_count=3)
     mgr.layout.activate("1.1.0")
 
-    assert mgr.can_rollback() is True
     assert mgr.previous_version() == "1.0.0"
     assert set(mgr.retained_versions()) == {"1.0.0"}
 
@@ -229,21 +228,6 @@ def test_retained_versions_pruned_to_count(tmp_path):
     # The active version plus the 2 newest are kept; the rest are pruned.
     assert mgr.layout.installed_versions() == ["1.3.0", "1.2.0"]
     assert mgr.retained_versions() == ["1.2.0"]
-
-
-def test_downgrade_plan_warns_on_schema_boundary(tmp_path):
-    mgr = UpdateManager("2.0.0", versions_dir=tmp_path)
-    plan = mgr.plan(rel("1.0.0"), schema_versions=(2, 1))
-    assert plan.standing is ReleaseStanding.OLDER
-    assert plan.crosses_schema_boundary is True
-    assert plan.warnings
-
-
-def test_upgrade_plan_no_warning(tmp_path):
-    mgr = UpdateManager("1.0.0", versions_dir=tmp_path)
-    plan = mgr.plan(rel("1.1.0"), schema_versions=(1, 1))
-    assert plan.standing is ReleaseStanding.NEWER
-    assert plan.warnings == []
 
 
 def test_pending_marker_roundtrip(tmp_path):
@@ -660,17 +644,6 @@ def test_staged_tag_ignores_marker_when_app_dir_missing(tmp_path):
     assert mgr.staged_tag() is None
 
 
-def test_offline_import_verification(tmp_path):
-    pkg = tmp_path / "PIVOT-Tactical-v1.1.0-win64.zip"
-    pkg.write_bytes(b"PIVOT package bytes")
-    import hashlib
-
-    digest = hashlib.sha256(pkg.read_bytes()).hexdigest()
-    mgr = UpdateManager("1.0.0", versions_dir=tmp_path)
-    assert mgr.verify_import_package(pkg, digest) is True
-    assert mgr.verify_import_package(pkg, "00") is False
-
-
 def test_stage_prevents_path_traversal_tar(tmp_path):
     import tarfile
 
@@ -751,7 +724,7 @@ def test_activate_same_version_keeps_the_bundle(tmp_path):
     layout.activate("1.0.0")
 
     assert layout.active_version() == "1.0.0"
-    assert layout.current_exe("PIVOT-Tactical.exe").read_text() == "binary"
+    assert (layout.current_link / "PIVOT-Tactical.exe").read_text() == "binary"
 
 
 def test_remove_link_refuses_to_recurse_into_a_held_link(tmp_path, monkeypatch):
@@ -782,3 +755,88 @@ def test_remove_link_refuses_to_recurse_into_a_held_link(tmp_path, monkeypatch):
         layout_mod._remove_link(link)
 
     assert (app_dir / "PIVOT-Tactical.exe").read_text() == "binary"
+
+
+# --- offline import (§3.7.6) ------------------------------------------------- #
+
+
+def _package(path, version="1.1.0", platform=None, manifest=True):
+    """Write a release-shaped archive (.zip or .tar.gz) and return its path."""
+    import io
+    import json
+    import tarfile
+    import zipfile
+
+    files = {"PIVOT-Tactical/PIVOT-Tactical": b"binary"}
+    if manifest:
+        info = {"version": version, "platform": platform or default_asset_pattern()}
+        files["PIVOT-Tactical/pivot-build.json"] = json.dumps(info).encode()
+    if path.name.endswith(".zip"):
+        with zipfile.ZipFile(path, "w") as zf:
+            for name, data in files.items():
+                zf.writestr(name, data)
+    else:
+        with tarfile.open(path, "w:gz") as tf:
+            for name, data in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                tf.addfile(member, io.BytesIO(data))
+    return path
+
+
+def _sign(monkeypatch, path):
+    pub, sig = _make_signed(path.read_bytes())
+    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub)
+    return sig
+
+
+@pytest.mark.parametrize("name", ["p.zip", "p.tar.gz"])
+def test_import_stages_the_version_inside_the_package(tmp_path, monkeypatch, name):
+    pkg = _package(tmp_path / name)
+    mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
+
+    assert mgr.import_package(pkg, _sign(monkeypatch, pkg)) == "v1.1.0"
+    assert mgr.staged_tag() == "v1.1.0"
+    assert (mgr.layout.app_dir("v1.1.0") / "PIVOT-Tactical").read_bytes() == b"binary"
+
+
+def test_import_refuses_a_changed_package_before_opening_it(tmp_path, monkeypatch):
+    pkg = _package(tmp_path / "p.zip")
+    sig = _sign(monkeypatch, pkg)
+    pkg.write_bytes(pkg.read_bytes() + b"x")
+    mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
+    monkeypatch.setattr(mgr, "_extract", lambda _p: pytest.fail("opened an unverified archive"))
+
+    for bad in (sig, "", "not base64"):
+        with pytest.raises(ValueError, match="Signature check failed"):
+            mgr.import_package(pkg, bad)
+    assert mgr.staged_tag() is None
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"version": "1.0.0"}, "already running"),
+        ({"platform": "other-os"}, "is for other-os"),
+        ({"version": "../../evil"}, "unreadable"),
+        ({"manifest": False}, "before offline import"),
+    ],
+)
+def test_import_refuses_unusable_packages(tmp_path, monkeypatch, kwargs, message):
+    pkg = _package(tmp_path / "p.zip", **kwargs)
+    mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
+    with pytest.raises(ValueError, match=message):
+        mgr.import_package(pkg, _sign(monkeypatch, pkg))
+    assert mgr.staged_tag() is None
+
+
+def test_import_never_replaces_the_active_build(tmp_path, monkeypatch):
+    versions = tmp_path / "versions"
+    versions.mkdir()
+    _make_app(versions, "v1.1.0")
+    # The running process is older than the active build (mid-update restart).
+    mgr = UpdateManager("1.0.0", versions_dir=versions)
+    mgr.layout.activate("v1.1.0")
+    pkg = _package(tmp_path / "p.zip", version="1.1.0")
+    with pytest.raises(ValueError, match="already running"):
+        mgr.import_package(pkg, _sign(monkeypatch, pkg))

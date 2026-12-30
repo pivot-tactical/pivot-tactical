@@ -44,7 +44,7 @@ def test_activate_creates_link_and_resolves_active_version(tmp_path):
 
     layout.activate("1.0.0")
     assert layout.active_version() == "1.0.0"
-    assert layout.current_exe("PIVOT-Tactical.exe").read_text() == "binary"
+    assert (layout.current_link / "PIVOT-Tactical.exe").read_text() == "binary"
 
     # Re-activating a different version flips the link atomically.
     layout.activate("1.1.0")

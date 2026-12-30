@@ -28,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlparse
@@ -278,17 +278,6 @@ class Release:
         )
 
 
-@dataclass
-class UpdatePlan:
-    """A resolved intent to move to ``target`` from ``current`` (§3.7.5)."""
-
-    target: Release
-    current_version: str
-    standing: ReleaseStanding
-    crosses_schema_boundary: bool = False
-    warnings: list[str] = field(default_factory=list)
-
-
 def order_releases(releases: list[Release]) -> list[Release]:
     """Newest first by semantic version; unparseable tags sort last (§3.7.3)."""
 
@@ -366,6 +355,24 @@ def _verify_signature(dest: Path, release: Release, token: str | None) -> None:
         )
 
 
+def _read_bundle_version(bundle: Path) -> SemVer:
+    """The version a bundle says it is, checked to be a build for this platform."""
+    try:
+        info = json.loads((bundle / "pivot-build.json").read_text())
+        version, built_for = SemVer.parse(info["version"]), info["platform"]
+    except FileNotFoundError:
+        raise ValueError(
+            "This package is from before offline import was supported, so it can't be imported."
+        ) from None
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError("The package's version information is unreadable.") from exc
+    if built_for != default_asset_pattern():
+        raise ValueError(
+            f"This package is for {built_for}, but this server needs {default_asset_pattern()}."
+        )
+    return version
+
+
 class UpdateManager:
     """Coordinates checks, retained versions and rollback (§3.7).
 
@@ -413,29 +420,6 @@ class UpdateManager:
             r for r in self.list_releases(raw) if classify_release(r, cur) is ReleaseStanding.NEWER
         ]
 
-    def plan(self, target: Release, schema_versions: tuple[int, int] | None = None) -> UpdatePlan:
-        """Build an :class:`UpdatePlan`, warning on a schema-boundary downgrade."""
-        cur = SemVer.parse(self.current_version)
-        standing = classify_release(target, cur)
-        warnings: list[str] = []
-        crosses = False
-        if standing is ReleaseStanding.OLDER and schema_versions is not None:
-            from pivot.db.migrations import crosses_migration_boundary
-
-            crosses = crosses_migration_boundary(schema_versions[0], schema_versions[1])
-            if crosses:
-                warnings.append(
-                    "This downgrade crosses a database schema migration. A one-off "
-                    "data backup is recommended before proceeding (spec §3.7.9)."
-                )
-        return UpdatePlan(
-            target=target,
-            current_version=self.current_version,
-            standing=standing,
-            crosses_schema_boundary=crosses,
-            warnings=warnings,
-        )
-
     # -- retained versions / rollback (§3.7.7) ----------------------------- #
     #
     # Side-by-side model: every installed version is a full ``app-<ver>`` folder
@@ -451,9 +435,6 @@ class UpdateManager:
     def _prune_retained(self) -> None:
         # Keep the newest N installed versions (the active one is always kept).
         self.layout.prune(self.retained_count)
-
-    def can_rollback(self) -> bool:
-        return len(self.retained_versions()) > 0
 
     def retained_details(self) -> list[dict]:
         """Retained versions with their on-disk size, newest first (§3.7.7).
@@ -545,6 +526,13 @@ class UpdateManager:
         then just re-points ``current`` at this folder (§3.7.5). Returns the
         ``app-<tag>`` path.
         """
+        bundle = self._extract(asset_path)
+        app_dir = self._install_bundle(bundle, release.tag)
+        shutil.rmtree(asset_path.parent / "extracted", ignore_errors=True)
+        return app_dir
+
+    def _extract(self, asset_path: Path) -> Path:
+        """Extract an archive safely beside itself; return the bundle root inside."""
         import tarfile
         import zipfile
 
@@ -585,10 +573,13 @@ class UpdateManager:
 
         bundle = self._bundle_root(extracted)
         if bundle is None:
-            raise ValueError(f"Staged archive has no bundle root ({release.asset_name})")
-        app_dir = self.layout.place_version(release.tag, bundle)
-        shutil.rmtree(extracted, ignore_errors=True)  # bundle moved out; drop scratch
-        self.write_pending_marker(self.pending_marker_path, release.tag, app_dir)
+            raise ValueError(f"Staged archive has no bundle root ({asset_path.name})")
+        return bundle
+
+    def _install_bundle(self, bundle: Path, tag: str) -> Path:
+        """Move an extracted bundle to ``app-<tag>`` and mark it for the next restart."""
+        app_dir = self.layout.place_version(tag, bundle)
+        self.write_pending_marker(self.pending_marker_path, tag, app_dir)
         return app_dir
 
     def download_and_stage(
@@ -619,9 +610,33 @@ class UpdateManager:
 
     # -- offline import (§3.7.6) ------------------------------------------- #
 
-    def verify_import_package(self, package: Path, expected_sha256: str) -> bool:
-        """Verify a manually-transferred package before applying it (§3.7.6)."""
-        return verify_sha256(package, expected_sha256)
+    def import_package(self, package: Path, signature_b64: str) -> str:
+        """Verify and stage a release archive copied in by hand; return its tag.
+
+        The signature is always required and is checked before the archive is
+        opened. The version comes from ``pivot-build.json`` inside the signed
+        archive, never from the file name, which anyone could change.
+        """
+        from pivot.updates import signing
+
+        if not signing.is_configured():
+            raise ValueError("This build has no update key, so it cannot verify a package.")
+        if not signing.verify_file(package, signature_b64.strip(), signing.public_key()):
+            raise ValueError(
+                "Signature check failed. Use the package and the .sig file from the same release."
+            )
+        with _STAGE_LOCK:
+            bundle = _with_sharing_retry(lambda: self._extract(package))
+            version = _read_bundle_version(bundle)
+            running = {SemVer.parse(self.current_version)}
+            if active := SemVer.try_parse(self.layout.active_version() or ""):
+                running.add(active)
+            # Staging replaces app-<tag>, which must never be the live build.
+            if version in running:
+                raise ValueError(f"Version {version} is already running.")
+            tag = f"v{version}"
+            _with_sharing_retry(lambda: self._install_bundle(bundle, tag))
+            return tag
 
     # -- pending-update marker (§3.7.5) ------------------------------------ #
 

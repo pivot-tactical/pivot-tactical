@@ -1967,3 +1967,50 @@ def test_frontend_dist_dir_from_meipass(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "_MEIPASS", str(meipass_dir), raising=False)
 
     assert frontend_dist_dir() == dist_dir
+
+
+def _import(c, data, sig, name="PIVOT-Tactical.zip"):
+    return c.put(
+        "/api/admin/updates/import",
+        params={"name": name},
+        content=data,
+        headers={"X-Pivot-Signature": sig},
+    )
+
+
+def test_import_update_stages_and_cleans_up(client, tmp_path, monkeypatch):
+    from tests.test_updates import _package, _sign
+
+    pkg = _package(tmp_path / "p.zip", version="0.0.1")
+    r = _import(client, pkg.read_bytes(), _sign(monkeypatch, pkg))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"staged": True, "tag": "v0.0.1", "older": True, "restart_required": True}
+    assert client.app.state.update_service.snapshot()["staged_tag"] == "v0.0.1"
+    staging = client.app.state.settings.versions_dir / "_staging"
+    assert list(staging.iterdir()) == []
+
+
+def test_import_update_rejections(client, tmp_path, monkeypatch):
+    from pivot.api import rest
+    from tests.test_updates import _package, _sign
+
+    pkg = _package(tmp_path / "p.zip", version="9.9.9")
+    sig = _sign(monkeypatch, pkg)
+    data = pkg.read_bytes()
+    assert _import(client, data, sig, name="notes.txt").status_code == 400
+    assert _import(client, data + b"x", sig).status_code == 400
+    monkeypatch.setattr(rest, "MAX_IMPORT_BYTES", 10)
+    assert _import(client, data, sig).status_code == 413
+    staging = client.app.state.settings.versions_dir / "_staging"
+    assert list(staging.iterdir()) == []
+
+
+def test_import_update_requires_login_before_reading_the_body(raw_client):
+    read = []
+
+    def body():
+        read.append(1)
+        yield b"x" * 1024
+
+    assert _import(raw_client, body(), "sig").status_code == 401
+    assert not (raw_client.app.state.settings.versions_dir / "_staging").exists()
