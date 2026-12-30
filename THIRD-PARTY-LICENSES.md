@@ -47,7 +47,6 @@ step with `server/requirements.txt` and `frontend/package.json`.
 > uninstalls PyAV and bundles a stub in its place (`packaging/stubs/av`); PIVOT
 > passes audio to faster-whisper as numpy arrays, so PyAV is never called. The
 > PyInstaller spec fails the build if any FFmpeg or x264/x265 library is bundled.
-> aiortc (WebRTC) is not shipped either.
 
 > **Updates are self-contained:** the in-app updater downloads a release archive,
 > verifies its SHA-256 and its Ed25519 signature (via `cryptography`) against the

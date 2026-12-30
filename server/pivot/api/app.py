@@ -90,7 +90,6 @@ def _setup_app_state(app: FastAPI, cfg: Settings, manager: SessionManager | None
     app.state.settings = cfg
     # Record the running loop so cross-thread broadcasts marshal correctly.
     app.state.manager.loop = asyncio.get_running_loop()
-    app.state.audio_router = None  # set by the audio plane when available
 
     # Instructor authentication: seed the default password on first run.
     app.state.auth = AuthService(app.state.manager.db)

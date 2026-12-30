@@ -1,4 +1,4 @@
-// WebSocket client: state sync + PTT lifecycle + (scaffolded) WebRTC signalling.
+// WebSocket client: state sync, PTT lifecycle and live audio.
 // Spec §6.2, §6.3. Connects as a trainee ({name, trainee_id}) or, with a bearer
 // token, as the instructor (receives the live event log + drives instr_* radios).
 
