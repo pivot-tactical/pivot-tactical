@@ -377,6 +377,19 @@ async def _handle_trainee_radio_config(
     return True
 
 
+async def _finish_ptt(
+    ws: WebSocket,
+    ctx: TraineeContext | InstructorContext,
+    rid: str,
+    reply_type: str,
+    finish: Callable[[str], dict | None],
+) -> None:
+    """Take a radio off the air with ``finish`` (end or abort) and confirm it."""
+    _cancel(ctx.sync_tasks.pop(rid, None))
+    ctx.active_tx.discard(rid)
+    await ws.send_json({"type": reply_type, "payload": {**(finish(rid) or {}), "radio_id": rid}})
+
+
 async def _handle_trainee_ptt(
     ws: WebSocket,
     manager,
@@ -402,21 +415,10 @@ async def _handle_trainee_ptt(
             )
     elif mtype == "ptt_end":
         rid = _trainee_radio_id(manager, ctx.trainee_id, payload, ctx.primary_id)
-        _cancel(ctx.sync_tasks.pop(rid, None))
-        ctx.active_tx.discard(rid)
-        await ws.send_json(
-            {"type": "ptt_ended", "payload": {**(manager.ptt_end(rid) or {}), "radio_id": rid}}
-        )
+        await _finish_ptt(ws, ctx, rid, "ptt_ended", manager.ptt_end)
     elif mtype == "ptt_abort":
         rid = _trainee_radio_id(manager, ctx.trainee_id, payload, ctx.primary_id)
-        _cancel(ctx.sync_tasks.pop(rid, None))
-        ctx.active_tx.discard(rid)
-        await ws.send_json(
-            {
-                "type": "ptt_aborted",
-                "payload": {**(manager.ptt_abort(rid) or {}), "radio_id": rid},
-            }
-        )
+        await _finish_ptt(ws, ctx, rid, "ptt_aborted", manager.ptt_abort)
     else:
         return False
     return True
@@ -504,21 +506,10 @@ async def _handle_instructor_ptt(
             )
     elif mtype == "instr_ptt_end":
         rid = _instructor_radio_id(manager, payload)
-        _cancel(ctx.sync_tasks.pop(rid, None))
-        ctx.active_tx.discard(rid)
-        await ws.send_json(
-            {"type": "ptt_ended", "payload": {**(manager.ptt_end(rid) or {}), "radio_id": rid}}
-        )
+        await _finish_ptt(ws, ctx, rid, "ptt_ended", manager.ptt_end)
     elif mtype == "instr_ptt_abort":
         rid = _instructor_radio_id(manager, payload)
-        _cancel(ctx.sync_tasks.pop(rid, None))
-        ctx.active_tx.discard(rid)
-        await ws.send_json(
-            {
-                "type": "ptt_aborted",
-                "payload": {**(manager.ptt_abort(rid) or {}), "radio_id": rid},
-            }
-        )
+        await _finish_ptt(ws, ctx, rid, "ptt_aborted", manager.ptt_abort)
     else:
         return False
     return True
