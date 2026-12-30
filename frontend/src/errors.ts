@@ -7,6 +7,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's own explanation (FastAPI's `{"detail": "…"}`), when it sent one. */
+export function errorDetail(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  try {
+    const { detail } = JSON.parse(error.message.slice(error.message.indexOf(":") + 1));
+    return typeof detail === "string" ? detail : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isAuthenticationError(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 401 || error.status === 403);
 }

@@ -6,18 +6,25 @@ valid instructor bearer token (:func:`pivot.api.deps.require_instructor`).
 
 import asyncio
 import logging
+import shutil
+import tarfile
+import tempfile
 import uuid
+import zipfile
+from pathlib import Path
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     Body,
     Depends,
+    Header,
     HTTPException,
     Query,
     Request,
     Response,
 )
+from fastapi.concurrency import run_in_threadpool
 
 from pivot import exporting
 from pivot.api.deps import _extract_token, get_auth, get_manager, require_instructor
@@ -56,6 +63,9 @@ router = APIRouter(prefix="/api")
 # the updater's name *and* that both modules mutated one logger object — which
 # made tests patching this logger see the update daemon's warnings too.
 log = logging.getLogger("pivot.api.rest")
+
+# Upload cap for an offline import. Releases are about 150 MB.
+MAX_IMPORT_BYTES = 512 * 1024**2
 
 # Config keys the instructor may change from the Settings page.
 _SETTABLE_KEYS = {
@@ -695,6 +705,50 @@ def admin_apply_update(req: ApplyUpdateRequest, manager=Depends(get_manager)) ->
         "staging": staging_dir,
         "restart_required": True,
     }
+
+
+@router.put("/admin/updates/import", dependencies=[Depends(require_instructor)])
+async def admin_import_update(
+    request: Request,
+    name: str,
+    x_pivot_signature: str = Header(max_length=1024),
+    manager=Depends(get_manager),
+) -> dict:
+    """Stage a release archive uploaded from the browser (offline import, §3.7.6).
+
+    The body is the raw archive, streamed to disk, and the header carries the
+    contents of its ``.sig`` file. It is not a multipart form because FastAPI
+    parses those before running dependencies, which would let a caller who isn't
+    logged in fill the disk.
+    """
+    ext = next((e for e in (".zip", ".tar.gz") if name.lower().endswith(e)), None)
+    if ext is None:
+        raise HTTPException(status_code=400, detail="Choose the release's .zip or .tar.gz file.")
+
+    mgr = UpdateManager(version_info.version, manager.settings.versions_dir)
+    mgr.layout.staging.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="import-", dir=mgr.layout.staging))
+    try:
+        package = work / f"package{ext}"
+        received = 0
+        with package.open("wb") as fh:
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > MAX_IMPORT_BYTES:
+                    raise HTTPException(status_code=413, detail="The package is too large.")
+                await run_in_threadpool(fh.write, chunk)
+        try:
+            tag = await run_in_threadpool(mgr.import_package, package, x_pivot_signature)
+        except (ValueError, OSError, tarfile.TarError, zipfile.BadZipFile) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        await run_in_threadpool(shutil.rmtree, work, ignore_errors=True)
+
+    service = getattr(manager, "update_service", None)
+    if service is not None:
+        service.note_staged(tag)
+    older = SemVer.parse(tag) < SemVer.parse(version_info.version)
+    return {"staged": True, "tag": tag, "older": older, "restart_required": True}
 
 
 @router.post("/admin/updates/rollback", dependencies=[Depends(require_instructor)])

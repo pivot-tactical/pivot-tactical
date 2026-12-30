@@ -152,9 +152,13 @@ restarts, so it never interrupts a running exercise:
   to the latest, update to a chosen release, or **downgrade** to an older one.
 - **Roll back to previous** switches back to the last version you ran, with no
   download or internet needed.
-- **Offline import** lets fully air-gapped sites apply a release package copied in
-  on removable media. Every package is verified by SHA-256 before it is applied,
-  and downloaded updates must also carry a valid Ed25519 signature.
+- **Import update from file** lets air-gapped sites update with no internet. On
+  another computer, download the package for the server's system
+  (`PIVOT-Tactical-win64.zip` or `PIVOT-Tactical-linux-x86_64.tar.gz`) and the
+  matching `.sig` file from the release, copy them over, and select both files.
+  Releases from before this feature can't be imported.
+- Every update, downloaded or imported, must carry a valid Ed25519 signature.
+  Downloads are also checked by SHA-256.
 - **Channels.** Settings → Updates offers _Stable only_ (default) or _Include
   prereleases_. Normal users stay on stable; testers can opt into the automatic
   `-dev.N` prerelease builds produced for each change (and turn on auto-update).

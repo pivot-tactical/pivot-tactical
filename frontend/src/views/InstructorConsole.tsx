@@ -13,7 +13,7 @@ import { AudioControls, useMicState } from "../components/AudioControls";
 import { PttShortcuts } from "../components/PttShortcuts";
 import { usePtt, shortcutLabel } from "../usePtt";
 import { AarReview } from "./AarReview";
-import { errorMessage } from "../errors";
+import { errorDetail, errorMessage } from "../errors";
 
 type Tab = "radios" | "monitor" | "aar" | "settings";
 
@@ -942,6 +942,8 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
     useState<{ tag: string; received: number; total: number | null } | null>(null);
   const [applyErr, setApplyErr] = useState<string | null>(null);
   const [restartErr, setRestartErr] = useState<string | null>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const [showDowngrade, setShowDowngrade] = useState(false);
   // Re-open the version lists while an update is staged, to swap the pending
   // version for a different pick before restarting.
@@ -1051,6 +1053,32 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
       window.clearInterval(poll);
       setApplying(null);
       setDlProgress(null);
+    }
+  }
+
+  // Offline import: the release archive plus its .sig, picked together.
+  async function importUpdate(files: File[]) {
+    const sig = files.find((f) => f.name.endsWith(".sig"));
+    const pkg = files.find((f) => /\.(zip|tar\.gz)$/i.test(f.name));
+    setApplyErr(null);
+    setImportNote(null);
+    if (!sig || !pkg || files.length !== 2) {
+      setApplyErr("Select two files together: the release package (.zip or .tar.gz) and its .sig file.");
+      return;
+    }
+    setApplying("import:");
+    try {
+      const res = await api.importUpdate(pkg, (await sig.text()).trim());
+      setChosen(res.tag);
+      setStaged(res.tag);
+      setShowChoose(false);
+      if (res.older)
+        setImportNote(`${res.tag} is older than the running version. If the downgrade crosses a ` +
+          `database change, back up your data before you restart.`);
+    } catch (e: any) {
+      setApplyErr(errorDetail(e) ?? errorMessage(e, "Import failed."));
+    } finally {
+      setApplying(null);
     }
   }
 
@@ -1302,7 +1330,7 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
               usually a proxy, firewall or TLS-inspecting certificate that this
               server process doesn't see (browsers use the OS's settings; this
               check doesn't) — check the server's console/log for the same
-              message, or use offline import.
+              message, or import the update from a file.
             </p>;
           if (upd.reachable && upd.available.length === 0)
             return <p className="mt" style={{ fontWeight: 600 }}>You’re up to date.</p>;
@@ -1345,6 +1373,24 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
           </div>
         ))}
         {applyErr && <p className="login__hint mt">{applyErr}</p>}
+
+        {/* Offline import: works with no internet, so it doesn't wait on `upd`. */}
+        <div className="mt">
+          <input
+            ref={importInput} type="file" multiple hidden accept=".zip,.gz,.sig"
+            aria-label="Update package and signature"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length) void importUpdate(files);
+            }}
+          />
+          <button className="btn btn--ghost" disabled={applying !== null}
+            onClick={() => importInput.current?.click()}>
+            {applying === "import:" ? "Importing and verifying…" : "Import update from file…"}
+          </button>
+          {importNote && <p className="login__hint mt">{importNote}</p>}
+        </div>
 
         {/* Downgrade / recovery: instant rollback to the retained previous build
             (no re-download), plus the full version list so a bad update never
@@ -1434,8 +1480,8 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
         {/* One concise mechanism note (not repeated above). */}
         <p className="muted mt" style={{ fontSize: "0.85em" }}>
           Updates are verified (checksum + signature), staged, and applied on the
-          next restart — out-of-band, never mid-session. Air-gapped sites can use
-          offline import.
+          next restart — out-of-band, never mid-session. With no internet,
+          import a release package and its .sig file instead.
         </p>
       </section>
       </div>

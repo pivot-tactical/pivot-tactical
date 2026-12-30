@@ -5,6 +5,7 @@ import { InstructorConsole } from './InstructorConsole';
 import { api } from '../api';
 import { PivotSocket } from '../ws';
 import { AudioIO } from '../audio';
+import { ApiError } from '../errors';
 
 // A fully-formed EventRow for the running log, overridable per test.
 function makeEvent(overrides: Record<string, unknown> = {}) {
@@ -79,6 +80,7 @@ vi.mock('../api', () => ({
     openRecordingsFolder: vi.fn().mockResolvedValue({ opened: true, path: '/data/recordings' }),
     editTranscription: vi.fn(),
     eventAudioUrl: vi.fn().mockReturnValue('blob:audio'),
+    importUpdate: vi.fn(),
     applyUpdate: vi.fn().mockResolvedValue({ staged: true, tag: '', restart_required: true }),
     rollbackUpdate: vi.fn().mockResolvedValue({ staged: true, tag: '', rollback: true, restart_required: true }),
     retainedVersions: vi.fn().mockResolvedValue({ retained: [], current_version: '1.0.0' }),
@@ -355,6 +357,35 @@ describe('InstructorConsole', () => {
     expect(await screen.findByText(/Version 1\.5\.0 selected and staged/)).toBeInTheDocument();
     expect(screen.queryByText(/2\.0\.0 ready — restart PIVOT to apply/)).not.toBeInTheDocument();
     expect(api.applyUpdate).toHaveBeenCalledWith('1.5.0', 'u-1.5.0', 's-1.5.0', 'g-1.5.0', 'a-1.5.0');
+  });
+
+  it('imports an update package with its signature, and needs both files', async () => {
+    vi.mocked(api.importUpdate).mockResolvedValue(
+      { staged: true, tag: 'v0.9.0', older: true, restart_required: true });
+    await act(async () => {
+      render(<InstructorConsole timezone="UTC" mustChangePassword={false} onTimezone={vi.fn()} onLogout={vi.fn()} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /settings/i }));
+    });
+    const input = screen.getByLabelText('Update package and signature');
+    const pkg = new File(['zip'], 'PIVOT-Tactical-win64.zip');
+    const sig = new File(['c2ln\n'], 'PIVOT-Tactical-win64.zip.sig');
+    sig.text = async () => 'c2ln\n';
+
+    await act(async () => { fireEvent.change(input, { target: { files: [pkg] } }); });
+    expect(screen.getByText(/Select two files together/)).toBeInTheDocument();
+    expect(api.importUpdate).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.change(input, { target: { files: [sig, pkg] } }); });
+    expect(api.importUpdate).toHaveBeenCalledWith(pkg, 'c2ln');
+    expect(await screen.findByText(/v0\.9\.0 is older than the running version/)).toBeInTheDocument();
+    expect(screen.queryByText(/Select two files together/)).not.toBeInTheDocument();
+
+    vi.mocked(api.importUpdate).mockRejectedValueOnce(
+      new ApiError(400, '{"detail":"Signature check failed."}'));
+    await act(async () => { fireEvent.change(input, { target: { files: [sig, pkg] } }); });
+    expect(await screen.findByText('Signature check failed.')).toBeInTheDocument();
   });
 
   it('AAR tab lists sessions newest-first and shows the selected session transmissions', async () => {
