@@ -5,7 +5,7 @@
   built React frontend.
 * :mod:`pivot.api.rest` — REST endpoints (§6.1).
 * :mod:`pivot.api.ws` — the single ``/ws`` channel: state sync, PTT control and
-  live audio (§6.2, §6.3).
+  WebRTC signalling (§6.2, §6.3).
 """
 
 from pivot.api.app import create_app

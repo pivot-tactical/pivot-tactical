@@ -4,8 +4,8 @@ Two independent concepts live here:
 
 1. **What a listener hears right now** — :func:`resolve_listener`, built on the
    2x2 reception matrix (§3.4.1) and the simplex collision rules (§3.4.6). The
-   radio registry calls this for each listener on a net to decide which render
-   to send.
+   audio router calls this once per (frequency, listener-render-class) to decide
+   which render to send.
 
 2. **How a finished transmission is logged** — :func:`classify_audibility`,
    which produces the stored ``audibility`` event field (§3.5.3) describing the
@@ -132,7 +132,7 @@ def resolve_listener(
 class TxOutcome:
     """Everything needed to classify one finished transmission's audibility.
 
-    Gathered by the session manager over the lifetime of the keying.
+    Gathered by the session/audio router over the lifetime of the keying.
 
     Policy notes (matching spec §3.5.1, §3.6.2 "who was actually copied"):
 

@@ -29,8 +29,8 @@ Build tooling (not included in builds):
                              distribution of the produced executable under the
                              project's own (Apache-2.0) terms.
 
-PyAV is installed with faster-whisper when running from source. Release builds
-leave it out because its wheels bundle GPL codecs.
+aiortc and PyAV are optional extras for running from source. Release builds leave
+them out because the PyAV wheels bundle GPL codecs.
 
 The Whisper model weights converted to CTranslate2 format are published by
 SYSTRAN under MIT; the underlying OpenAI Whisper models are MIT. No model-weight

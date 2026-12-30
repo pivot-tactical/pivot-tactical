@@ -11,7 +11,7 @@ modelling real radio selectivity without fragile float-equality. The grid step
 is configurable.
 
 This is live, in-memory state (mirrors the transient ``radio_state`` table,
-§5.1). The session manager drives transmit timing; this registry
+§5.1). The audio router and session manager drive transmit timing; this registry
 answers "who is on this net, who is keyed, and what does each listener hear".
 """
 
@@ -174,7 +174,7 @@ class RadioRegistry:
     def render_map_for_net(self, freq_hz: float) -> dict[str, Reception]:
         """Map of radio_id -> Reception for every radio on the net.
 
-        The session manager groups identical Receptions into one encoded stream
+        The audio router groups identical Receptions into one encoded stream
         (the fan-out optimisation, §6.3 / Appendix A.4).
         """
         # Called per 20 ms frame per transmitter, so scan the registry once and

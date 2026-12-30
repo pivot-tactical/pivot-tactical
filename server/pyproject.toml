@@ -11,7 +11,7 @@ description = "PIVOT — Procedural Interactive Voice Operations Trainer (Tactic
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 authors = [{ name = "PIVOT Tactical Contributors" }]
-keywords = ["radio", "training", "voice-procedure", "dsp", "simulation"]
+keywords = ["radio", "training", "voice-procedure", "webrtc", "dsp", "simulation"]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.11",
@@ -38,6 +38,7 @@ dependencies = [
 # Heavy / native-dependency extras kept separate so core domain logic and tests
 # install and run without them (CI domain tests, dev machines without GPUs).
 # The server is headless (browser-based instructor + trainees) — no GUI extra.
+audio = ["aiortc>=1.6", "av>=12.0"]
 transcription = ["faster-whisper>=1.0"]
 # ruff is bounded because lint.select enables the PL family as a wildcard: a
 # minor ruff release can promote a preview rule to stable and turn CI red with
@@ -71,8 +72,8 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B", "PL", "S"]
 ignore = [
     "E501",
-    # Imports inside functions are load-bearing here. The native
-    # faster-whisper extra and the build-only cryptography dep are
+    # Imports inside functions are load-bearing here. The native extras
+    # (aiortc/av, faster-whisper) and the build-only cryptography dep are
     # deliberately absent from the base install and from CI, so the modules
     # that use them defer the import to keep the core importable without them
     # (see the install step in .github/workflows/ci.yml). Hoisting those to
