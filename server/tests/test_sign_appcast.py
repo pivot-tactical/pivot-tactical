@@ -98,3 +98,48 @@ def test_appcast_escapes_special_characters(sa):
 def test_rfc822_is_appcast_shaped(sa):
     s = sa.rfc822(datetime.datetime(2026, 6, 6, 12, 0, 0, tzinfo=datetime.UTC))
     assert s == "Sat, 06 Jun 2026 12:00:00 +0000"
+
+
+def _sign_env(monkeypatch, mldsa="", eddsa="", embedded=""):
+    from pivot.updates import signing
+
+    monkeypatch.setenv("PIVOT_MLDSA_PRIVATE_KEY", mldsa)
+    monkeypatch.setenv("PIVOT_EDDSA_PRIVATE_KEY", eddsa)
+    monkeypatch.setattr(signing, "_EMBEDDED_MLDSA_PUBLIC_KEY", embedded)
+
+
+def test_sign_writes_both_files_and_the_app_accepts_them(sa, tmp_path, monkeypatch):
+    from pivot.updates import signing
+
+    ml_priv, ml_pub = sa.generate_mldsa_keypair()
+    ed_priv, ed_pub = sa.generate_keypair()
+    _sign_env(monkeypatch, ml_priv, ed_priv, embedded=ml_pub)
+    asset = tmp_path / "PIVOT-Tactical-win64.zip"
+    asset.write_bytes(b"bundle")
+
+    assert sa.main(["sign", "--file", str(asset)]) == 0
+
+    ml_sig = (tmp_path / "PIVOT-Tactical-win64.zip.mldsa.sig").read_text()
+    ed_sig = (tmp_path / "PIVOT-Tactical-win64.zip.sig").read_text()
+    assert signing.verify_file(asset, ml_sig, ml_pub)
+    assert signing.verify_file(asset, ed_sig, ed_pub)
+
+
+def test_sign_refuses_a_key_the_app_would_reject(sa, tmp_path, monkeypatch):
+    asset = tmp_path / "a.zip"
+    asset.write_bytes(b"bundle")
+    _, embedded = sa.generate_mldsa_keypair()
+    other, _ = sa.generate_mldsa_keypair()
+    ed_priv, _ = sa.generate_keypair()
+
+    for mldsa in (other, ""):  # wrong key, or forgotten while Ed25519 is still set
+        _sign_env(monkeypatch, mldsa, ed_priv, embedded=embedded)
+        with pytest.raises(SystemExit, match="doesn't match"):
+            sa.main(["sign", "--file", str(asset)])
+    assert list(tmp_path.iterdir()) == [asset]
+
+
+def test_sign_needs_a_key(sa, tmp_path, monkeypatch):
+    _sign_env(monkeypatch)
+    with pytest.raises(SystemExit, match="to sign"):
+        sa.main(["sign", "--file", str(tmp_path / "a.zip")])

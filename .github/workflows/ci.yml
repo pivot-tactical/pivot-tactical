@@ -48,7 +48,7 @@ jobs:
           # newer ruff than developers had, which silently changed the lint
           # gate (a promoted preview rule failed a PR that was clean locally).
           pip install -e "./server[dev]"
-          # cryptography is a build/release-only dep (Ed25519 appcast signing in
+          # cryptography is a build/release-only dep (asset signing in
           # packaging/sign_appcast.py); its tests run here, so install it too.
           pip install cryptography
 
@@ -279,6 +279,7 @@ jobs:
           artifact: win64
           version: ${{ needs.prerelease-version.outputs.version }}
           eddsa_private_key: ${{ secrets.PIVOT_EDDSA_PRIVATE_KEY }}
+          mldsa_private_key: ${{ secrets.PIVOT_MLDSA_PRIVATE_KEY }}
           windows_certificate: ${{ secrets.WINDOWS_CERTIFICATE }}
           windows_certificate_password: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
 
@@ -299,6 +300,7 @@ jobs:
           artifact: linux-x86_64
           version: ${{ needs.prerelease-version.outputs.version }}
           eddsa_private_key: ${{ secrets.PIVOT_EDDSA_PRIVATE_KEY }}
+          mldsa_private_key: ${{ secrets.PIVOT_MLDSA_PRIVATE_KEY }}
 
   prerelease-publish:
     name: Prerelease publish

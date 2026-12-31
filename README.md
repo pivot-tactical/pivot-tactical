@@ -155,9 +155,11 @@ restarts, so it never interrupts a running exercise:
 - **Import update from file** lets air-gapped sites update with no internet. On
   another computer, download the package for the server's system
   (`PIVOT-Tactical-win64.zip` or `PIVOT-Tactical-linux-x86_64.tar.gz`) and the
-  matching `.sig` file from the release, copy them over, and select both files.
+  matching `.mldsa.sig` file from the release, copy them over, and select both
+  files. A server still on v1.1.4 or older needs the `.sig` file instead.
   Releases older than v1.1.4 can't be imported.
-- Every update, downloaded or imported, must carry a valid Ed25519 signature.
+- Every update, downloaded or imported, must carry a valid signature (ML-DSA, a
+  post-quantum NIST standard).
   Downloads are also checked by SHA-256.
 - **Channels.** Settings → Updates offers _Stable only_ (default) or _Include
   prereleases_. Normal users stay on stable; testers can opt into the automatic

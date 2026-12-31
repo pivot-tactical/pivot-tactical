@@ -52,13 +52,14 @@ jobs:
           artifact: ${{ matrix.artifact }}
           version: ${{ env.REL_VERSION }}
           eddsa_private_key: ${{ secrets.PIVOT_EDDSA_PRIVATE_KEY }}
+          mldsa_private_key: ${{ secrets.PIVOT_MLDSA_PRIVATE_KEY }}
           windows_certificate: ${{ secrets.WINDOWS_CERTIFICATE }}
           windows_certificate_password: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
 
       # --- publish to the GitHub Release on a tag ---
       # The shared action leaves the assets in the workspace. Version-agnostic
       # names give a stable releases/latest/download URL; each archive ships its
-      # .sha256 (integrity) and .sig (Ed25519 authenticity) which the in-app
+      # .sha256 (integrity) and .mldsa.sig / .sig (authenticity), which the in-app
       # updater verifies before staging.
       #
       # Uses the runner's own `gh` CLI rather than a third-party release action.

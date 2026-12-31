@@ -236,7 +236,7 @@ class Release:
     asset_url: str = ""
     asset_name: str = ""
     sha256_url: str = ""  # URL of the .sha256 sidecar published alongside the asset
-    sig_url: str = ""  # URL of the .sig Ed25519 signature sidecar (authenticity)
+    sig_url: str = ""  # URL of the signature sidecar for the active scheme (authenticity)
 
     @property
     def semver(self) -> SemVer | None:
@@ -249,6 +249,8 @@ class Release:
         ``asset_pattern`` selects the platform build; when omitted it defaults to
         the current platform's pattern so the running app picks its own OS asset.
         """
+        from pivot.updates import signing
+
         pattern = asset_pattern or default_asset_pattern()
         asset_url = asset_name = sha256_url = ""
         assets = data.get("assets", [])
@@ -262,9 +264,9 @@ class Release:
         if asset_name:
             by_name = {a.get("name"): a.get("browser_download_url", "") for a in assets}
             sha256_url = by_name.get(asset_name + ".sha256", "")
-            # Ed25519 signature of the archive (authenticity), verified against
-            # the embedded public key before any staged swap.
-            sig_url = by_name.get(asset_name + ".sig", "")
+            # Signature of the archive (authenticity), verified against the
+            # embedded public key before any staged swap.
+            sig_url = by_name.get(asset_name + signing.signature_suffix(), "")
         return cls(
             tag=data.get("tag_name", ""),
             name=data.get("name", "") or data.get("tag_name", ""),
@@ -323,7 +325,7 @@ def sha256_of(path: Path) -> str:
 
 
 def _verify_signature(dest: Path, release: Release, token: str | None) -> None:
-    """Verify the archive's Ed25519 signature against the embedded public key.
+    """Verify the archive's signature against the embedded public key.
 
     Authenticity (not just the SHA-256 integrity check): the release workflow
     signs every asset with the project's private key, and the running app trusts
@@ -332,7 +334,7 @@ def _verify_signature(dest: Path, release: Release, token: str | None) -> None:
     as fatal while a key is configured: the release feed is chosen by the
     instructor-settable ``github_repo``, so accepting an unsigned asset would let
     any repository serve code that the updater installs with no authenticity
-    check at all. Every official build (CI and release) publishes a ``.sig``.
+    check at all. Every official build (CI and release) is signed.
     """
     from pivot.updates import signing
 
@@ -341,7 +343,8 @@ def _verify_signature(dest: Path, release: Release, token: str | None) -> None:
     if not release.sig_url:
         dest.unlink(missing_ok=True)
         raise ValueError(
-            f"Update is not signed — refusing to install an unverified build ({release.asset_name})"
+            f"Update is not signed (no {signing.signature_suffix()} file) — refusing to install an "
+            f"unverified build ({release.asset_name})"
         )
     try:
         sig_b64 = _http_get(release.sig_url, token).decode().strip()
@@ -623,7 +626,8 @@ class UpdateManager:
             raise ValueError("This build has no update key, so it cannot verify a package.")
         if not signing.verify_file(package, signature_b64.strip(), signing.public_key()):
             raise ValueError(
-                "Signature check failed. Use the package and the .sig file from the same release."
+                f"Signature check failed. Use the package and the {signing.signature_suffix()} file "
+                "from the same release."
             )
         with _STAGE_LOCK:
             bundle = _with_sharing_retry(lambda: self._extract(package))
