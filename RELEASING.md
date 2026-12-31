@@ -43,6 +43,22 @@ Because the release is chosen from the live GitHub list against the running
 version, a dev tester on `1.1.0-dev.5` only moves to stable once a stable
 ≥ `1.1.0` ships. A lower stable is never offered.
 
+## Offline import
+
+**Settings → Updates → Import update from file** installs a release on a server
+with no internet. The instructor picks the portable archive and its `.sig`
+together, and the update is staged like a downloaded one, ready for the next
+restart. The `.sha256` file isn't needed.
+
+- The signature is checked before the archive is opened. It is always required,
+  so a fork with no embedded public key can't import.
+- The version and platform come from `pivot-build.json`, which the build writes
+  into the bundle, not from the file name. An archive without that file (any
+  release before v1.1.4), one for the other platform, or the version already
+  running is refused.
+- An older version can be imported. The page warns about the database schema, as
+  it does for any other downgrade.
+
 ## Downgrade and rollback
 
 The last three installed versions stay under `versions/app-<tag>/`. There are

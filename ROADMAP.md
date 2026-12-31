@@ -40,7 +40,7 @@ Maps **PIVOT Spec v1.6** to the codebase. Legend:
 | 3.6.1–3.6.2 | AAR session list + event timeline                                    | ✅      | `frontend/src/views/AarReview.tsx`, `api/rest.py`                                                                                                                               |
 | 3.6.3       | Clean/Dirty + Plain/Cypher playback toggles                          | ✅      | `audio/render.py`, `api/rest.py::event_audio`                                                                                                                                   |
 | 3.6.4       | Export (text / CSV / ZIP)                                            | ✅      | `exporting.py`                                                                                                                                                                  |
-| 3.7         | Version management & updates                                         | ✅      | `updates/manager.py` + `updates/github.py` + `/api/admin/updates/check` (release check, Stable/Include-prereleases channel, auto-update flag — all ✅); platform swap helper ✅ |
+| 3.7         | Version management & updates                                         | ✅      | `updates/`, `/api/admin/updates/*` (release check, channels, auto-update, rollback, offline import, version swap on restart) |
 | 3.8         | Time & clock (UTC store, configurable display zone, live)            | ✅      | `core/timebase.py`, seven-segment clock in `frontend/`                                                                                                                          |
 
 ## 4. DSP & Audio Processing

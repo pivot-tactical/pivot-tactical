@@ -156,7 +156,7 @@ restarts, so it never interrupts a running exercise:
   another computer, download the package for the server's system
   (`PIVOT-Tactical-win64.zip` or `PIVOT-Tactical-linux-x86_64.tar.gz`) and the
   matching `.sig` file from the release, copy them over, and select both files.
-  Releases from before this feature can't be imported.
+  Releases older than v1.1.4 can't be imported.
 - Every update, downloaded or imported, must carry a valid Ed25519 signature.
   Downloads are also checked by SHA-256.
 - **Channels.** Settings → Updates offers _Stable only_ (default) or _Include
