@@ -1,4 +1,8 @@
-"""Sign release installers and emit a WinSparkle-compatible appcast (spec §3.7).
+"""Sign release assets and emit a WinSparkle-compatible appcast (spec §3.7).
+
+``sign`` writes the signature files the in-app updater checks: ``<asset>.mldsa.sig``
+(ML-DSA-65, FIPS 204) and, for installs from before the switch, ``<asset>.sig``
+(Ed25519). Each is written when its private key is in the environment.
 
 PIVOT's professional update path on Windows is an Inno Setup installer fetched
 and applied by **WinSparkle** (MIT). WinSparkle reads an *appcast* — an RSS 2.0
@@ -15,6 +19,10 @@ adds nothing to the distributed binary's licence surface.
 
     # one-off, locally: mint a key pair (store the private half as a CI secret)
     python packaging/sign_appcast.py keygen
+
+    # in CI, for every published asset:
+    PIVOT_MLDSA_PRIVATE_KEY=... PIVOT_EDDSA_PRIVATE_KEY=... \
+        python packaging/sign_appcast.py sign --file PIVOT-Tactical-win64.zip
 
     # in CI, on a tag:
     PIVOT_EDDSA_PRIVATE_KEY=... python packaging/sign_appcast.py appcast \
@@ -40,6 +48,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
 )
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
     NoEncryption,
@@ -48,6 +57,34 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+
+
+# --------------------------------------------------------------------------- #
+# ML-DSA-65 keys & signatures (the in-app updater's scheme)
+# --------------------------------------------------------------------------- #
+
+
+def _load_mldsa_private(private_b64: str) -> MLDSA65PrivateKey:
+    return MLDSA65PrivateKey.from_seed_bytes(base64.b64decode(private_b64))
+
+
+def generate_mldsa_keypair() -> tuple[str, str]:
+    """Mint an ML-DSA-65 key pair as ``(private_b64, public_b64)``.
+
+    The private half is the 32-byte seed; the public half is the raw 1952 bytes.
+    """
+    priv = base64.b64encode(MLDSA65PrivateKey.generate().private_bytes_raw()).decode()
+    return priv, mldsa_public_key_for(priv)
+
+
+def mldsa_public_key_for(private_b64: str) -> str:
+    """Derive the base64 public key from a base64 private seed."""
+    return base64.b64encode(_load_mldsa_private(private_b64).public_key().public_bytes_raw()).decode()
+
+
+def mldsa_sign_file(path: Path, private_b64: str) -> str:
+    """Return the base64 ML-DSA-65 signature of a file's bytes."""
+    return base64.b64encode(_load_mldsa_private(private_b64).sign(Path(path).read_bytes())).decode()
 
 
 # --------------------------------------------------------------------------- #
@@ -187,16 +224,44 @@ def _read_private_from_env() -> str:
     return key
 
 
+def _sign_asset(target: Path) -> int:
+    """Write a signature file for each scheme whose private key is set."""
+    import os
+
+    from pivot.updates import signing
+
+    mldsa = os.environ.get("PIVOT_MLDSA_PRIVATE_KEY", "").strip()
+    eddsa = os.environ.get("PIVOT_EDDSA_PRIVATE_KEY", "").strip()
+    if not mldsa and not eddsa:
+        sys.exit("set PIVOT_MLDSA_PRIVATE_KEY and/or PIVOT_EDDSA_PRIVATE_KEY to sign")
+    if not target.is_file():
+        sys.exit(f"file not found: {target}")
+
+    # Installed apps refuse anything the embedded key can't verify, so a release
+    # signed with the wrong key (or missing this signature) must not get out.
+    embedded = signing._EMBEDDED_MLDSA_PUBLIC_KEY
+    if embedded and (not mldsa or mldsa_public_key_for(mldsa) != embedded):
+        sys.exit("PIVOT_MLDSA_PRIVATE_KEY is missing or doesn't match the public key in signing.py")
+
+    for suffix, private, sign in (
+        (".mldsa.sig", mldsa, mldsa_sign_file),
+        (".sig", eddsa, sign_file),
+    ):
+        if private:
+            out = target.with_name(target.name + suffix)
+            out.write_text(sign(target, private))
+            print(f"wrote {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sign_appcast")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("keygen", help="mint a new Ed25519 key pair")
+    sub.add_parser("keygen", help="mint a new ML-DSA-65 key pair")
 
-    sg = sub.add_parser("sign", help="write a base64 Ed25519 .sig sidecar for a file")
+    sg = sub.add_parser("sign", help="write the signature files for an asset")
     sg.add_argument("--file", required=True, type=Path, help="asset to sign")
-    sg.add_argument("--out", type=Path, default=None,
-                    help="signature path (default: <file>.sig)")
 
     ac = sub.add_parser("appcast", help="sign an installer and render the appcast")
     ac.add_argument("--installer", required=True, type=Path)
@@ -210,22 +275,15 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     if args.cmd == "keygen":
-        priv, pub = generate_keypair()
-        print("PIVOT_EDDSA_PRIVATE_KEY (store as a CI secret, never commit):")
+        priv, pub = generate_mldsa_keypair()
+        print("PIVOT_MLDSA_PRIVATE_KEY (store as a CI secret, never commit):")
         print(priv)
-        print("\nPublic key (embed in the app — pivot.updates.signing.PUBLIC_KEY):")
+        print("\nPublic key (_EMBEDDED_MLDSA_PUBLIC_KEY in server/pivot/updates/signing.py):")
         print(pub)
         return 0
 
     if args.cmd == "sign":
-        private = _read_private_from_env()
-        target: Path = args.file
-        if not target.is_file():
-            sys.exit(f"file not found: {target}")
-        out = args.out or target.with_name(target.name + ".sig")
-        out.write_text(sign_file(target, private))
-        print(f"wrote {out} (signature of {target.name})")
-        return 0
+        return _sign_asset(args.file)
 
     # appcast
     private = _read_private_from_env()

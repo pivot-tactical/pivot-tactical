@@ -21,6 +21,10 @@ inputs:
     description: Base64 Ed25519 private key (CI secret) used to sign assets.
     required: false
     default: ""
+  mldsa_private_key:
+    description: Base64 ML-DSA-65 private key (CI secret) used to sign assets.
+    required: false
+    default: ""
   windows_certificate:
     description: Base64 PFX for Authenticode signing the Windows installer.
     required: false
@@ -130,7 +134,7 @@ runs:
         Copy-Item dist\installer\PIVOT-Tactical-Setup.exe .
 
     # Authenticode-sign the installer so Windows SmartScreen/UAC trust it. Must
-    # run BEFORE Ed25519 signing (it changes the .exe bytes). Gated on the cert
+    # run BEFORE the assets are signed below (it changes the .exe bytes). Gated on the cert
     # secret: without it the installer is simply unsigned, not a build failure.
     - name: Code-sign installer (Authenticode)
       if: runner.os == 'Windows' && inputs.windows_certificate != ''
@@ -154,14 +158,16 @@ runs:
         }
         finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
 
-    # --- Ed25519-sign every published asset (authenticity for the in-app
-    #     updater). Produces <asset>.sig sidecars the app verifies against the
-    #     embedded public key before staging. Identical on both trains. ---
-    - name: Sign assets (Ed25519)
-      if: inputs.eddsa_private_key != ''
+    # --- Sign every published asset (authenticity for the in-app updater). The
+    #     app verifies <asset>.mldsa.sig (ML-DSA) against its embedded public key
+    #     before staging; <asset>.sig (Ed25519) is for installs from before the
+    #     switch. Identical on both trains. ---
+    - name: Sign assets
+      if: inputs.eddsa_private_key != '' || inputs.mldsa_private_key != ''
       shell: bash
       env:
         PIVOT_EDDSA_PRIVATE_KEY: ${{ inputs.eddsa_private_key }}
+        PIVOT_MLDSA_PRIVATE_KEY: ${{ inputs.mldsa_private_key }}
       run: |
         for f in PIVOT-Tactical-win64.zip PIVOT-Tactical-linux-x86_64.tar.gz PIVOT-Tactical-Setup.exe; do
           if [ -f "$f" ]; then

@@ -1056,14 +1056,14 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
     }
   }
 
-  // Offline import: the release archive plus its .sig, picked together.
+  // Offline import: the release archive plus its signature file, picked together.
   async function importUpdate(files: File[]) {
     const sig = files.find((f) => f.name.endsWith(".sig"));
     const pkg = files.find((f) => /\.(zip|tar\.gz)$/i.test(f.name));
     setApplyErr(null);
     setImportNote(null);
     if (!sig || !pkg || files.length !== 2) {
-      setApplyErr("Select two files together: the release package (.zip or .tar.gz) and its .sig file.");
+      setApplyErr("Select two files together: the release package (.zip or .tar.gz) and its signature file (.sig).");
       return;
     }
     setApplying("import:");
@@ -1481,7 +1481,7 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
         <p className="muted mt" style={{ fontSize: "0.85em" }}>
           Updates are verified (checksum + signature), staged, and applied on the
           next restart — out-of-band, never mid-session. With no internet,
-          import a release package and its .sig file instead.
+          import a release package and its signature file instead.
         </p>
       </section>
       </div>

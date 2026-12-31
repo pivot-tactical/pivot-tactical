@@ -37,7 +37,7 @@ step with `server/requirements.txt` and `frontend/package.json`.
 | libsndfile (native, via soundfile) | 1.2.x | LGPL-2.1 | Weak copyleft | Dynamic link — replaceable |
 | SQLAlchemy | 2.x | MIT | Permissive | Attribution |
 | pydantic / pydantic-settings | 2.x | MIT | Permissive | Attribution |
-| cryptography (Ed25519 update verification, self-signed TLS certificate) | ≥ 50 | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
+| cryptography (update signature verification, self-signed TLS certificate) | ≥ 50 | Apache-2.0 / BSD-3-Clause | Permissive | Attribution |
 | websockets | ≥ 12 | BSD-3-Clause | Permissive | Attribution |
 | python-multipart | 0.0.x | Apache-2.0 | Permissive | Attribution |
 | React / React DOM | 18.x | MIT | Permissive | Attribution |
@@ -49,7 +49,7 @@ step with `server/requirements.txt` and `frontend/package.json`.
 > PyInstaller spec fails the build if any FFmpeg or x264/x265 library is bundled.
 
 > **Updates are self-contained:** the in-app updater downloads a release archive,
-> verifies its SHA-256 and its Ed25519 signature (via `cryptography`) against the
+> verifies its SHA-256 and its signature (via `cryptography`) against the
 > public key embedded in the app, and stages it for the next restart — the same
 > on Windows and Linux. No third-party update engine is bundled.
 
@@ -87,7 +87,7 @@ stack) and are bundled too. All are permissive apart from tqdm.
 | Vite | MIT | Builds the frontend bundle; only its output ships. |
 | PyInstaller | GPL-2.0-WITH-exception | Linking exception permits distributing the produced executable under the project's own terms. PyInstaller itself is not redistributed inside the binary. |
 | Inno Setup (`iscc`) | Permissive (jrsoftware, BSD-like) | Builds the Windows installer. Build tool only — never linked into or shipped inside the binary. |
-| cryptography (Ed25519 signing) | Apache-2.0 / BSD-3-Clause | CI also uses it to *sign* the release assets. (It is a runtime dependency too — the app uses it to *verify* signatures; listed above.) |
+| cryptography (release signing) | Apache-2.0 / BSD-3-Clause | CI also uses it to *sign* the release assets. (It is a runtime dependency too — the app uses it to *verify* signatures; listed above.) |
 | pytest, pytest-asyncio | MIT / Apache-2.0 | Test only |
 | pip-licenses | MIT | Licence inventory tooling |
 | ruff | MIT | Lint only |

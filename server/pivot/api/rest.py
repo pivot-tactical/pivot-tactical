@@ -668,7 +668,7 @@ def admin_apply_update(req: ApplyUpdateRequest, manager=Depends(get_manager)) ->
     """Apply an update (spec §3.7.5).
 
     One path on every platform and channel: download the chosen release's
-    archive, verify it (SHA-256 integrity + Ed25519 authenticity against the
+    archive, verify it (SHA-256 integrity + signature authenticity against the
     embedded public key), and stage it. The swap is applied on the next restart
     — use ``/admin/restart`` to do that from the browser. This uniformity is what
     lets stable and prerelease behave identically and channel switches take
@@ -711,13 +711,13 @@ def admin_apply_update(req: ApplyUpdateRequest, manager=Depends(get_manager)) ->
 async def admin_import_update(
     request: Request,
     name: str,
-    x_pivot_signature: str = Header(max_length=1024),
+    x_pivot_signature: str = Header(max_length=8192),
     manager=Depends(get_manager),
 ) -> dict:
     """Stage a release archive uploaded from the browser (offline import, §3.7.6).
 
     The body is the raw archive, streamed to disk, and the header carries the
-    contents of its ``.sig`` file. It is not a multipart form because FastAPI
+    contents of its signature file. It is not a multipart form because FastAPI
     parses those before running dependencies, which would let a caller who isn't
     logged in fill the disk.
     """

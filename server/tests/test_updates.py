@@ -134,6 +134,23 @@ def test_release_from_github_picks_win64_zip():
     assert r.asset_url == "http://x/win"
 
 
+@pytest.mark.parametrize(
+    ("mldsa_key", "expected"), [("a-key", "http://x/w.mldsa.sig"), ("", "http://x/w.sig")]
+)
+def test_release_picks_the_signature_the_active_key_checks(monkeypatch, mldsa_key, expected):
+    from pivot.updates import signing
+
+    monkeypatch.delenv("PIVOT_MLDSA_PUBLIC_KEY", raising=False)
+    monkeypatch.setattr(signing, "_EMBEDDED_MLDSA_PUBLIC_KEY", mldsa_key)
+    name = "PIVOT-Tactical-win64.zip"
+    assets = [
+        {"name": name + suffix, "browser_download_url": f"http://x/w{suffix}"}
+        for suffix in ("", ".sig", ".mldsa.sig")
+    ]
+    r = Release.from_github({"tag_name": "v2.0.0", "assets": assets}, asset_pattern="win64")
+    assert r.sig_url == expected
+
+
 def test_release_from_github_picks_linux_tarball():
     r = Release.from_github(_release_data(), asset_pattern="linux-x86_64")
     assert r.asset_name == "PIVOT-Tactical-v1.2.0-linux-x86_64.tar.gz"
@@ -294,16 +311,13 @@ def test_stage_rollback_rejects_unknown_tag(tmp_path):
 
 
 def _make_signed(data: bytes):
-    """Return (public_b64, signature_b64) for ``data`` from a fresh Ed25519 key."""
+    """Return (public_b64, signature_b64) for ``data`` from a fresh ML-DSA key."""
     import base64
 
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
-    priv = Ed25519PrivateKey.generate()
-    pub_b64 = base64.b64encode(
-        priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    ).decode()
+    priv = MLDSA65PrivateKey.generate()
+    pub_b64 = base64.b64encode(priv.public_key().public_bytes_raw()).decode()
     return pub_b64, base64.b64encode(priv.sign(data)).decode()
 
 
@@ -331,7 +345,7 @@ def _patch_download(monkeypatch, archive: bytes, sig_b64: str):
 def test_download_accepts_valid_signature(tmp_path, monkeypatch):
     archive = b"PIVOT bundle bytes"
     pub_b64, sig_b64 = _make_signed(archive)
-    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub_b64)
+    monkeypatch.setenv("PIVOT_MLDSA_PUBLIC_KEY", pub_b64)
     _patch_download(monkeypatch, archive, sig_b64)
 
     mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
@@ -350,7 +364,7 @@ def test_download_rejects_bad_signature(tmp_path, monkeypatch):
     archive = b"PIVOT bundle bytes"
     pub_b64, _ = _make_signed(archive)
     _, wrong_sig = _make_signed(b"some other payload")  # signature won't match
-    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub_b64)
+    monkeypatch.setenv("PIVOT_MLDSA_PUBLIC_KEY", pub_b64)
     _patch_download(monkeypatch, archive, wrong_sig)
 
     mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
@@ -373,7 +387,7 @@ def test_download_rejects_unsigned_release_when_key_configured(tmp_path, monkeyp
     # so that would let any repository ship an unverified build.
     archive = b"PIVOT bundle bytes"
     pub_b64, _ = _make_signed(archive)
-    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub_b64)
+    monkeypatch.setenv("PIVOT_MLDSA_PUBLIC_KEY", pub_b64)
     _patch_download(monkeypatch, archive, "unused")
 
     mgr = UpdateManager("1.0.0", versions_dir=tmp_path / "versions")
@@ -472,7 +486,7 @@ def test_download_and_stage_skips_redownload_when_already_staged(tmp_path, monke
         zf.writestr("PIVOT-Tactical/PIVOT-Tactical.exe", "binary")
     archive = buf.getvalue()
     pub_b64, sig_b64 = _make_signed(archive)
-    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub_b64)
+    monkeypatch.setenv("PIVOT_MLDSA_PUBLIC_KEY", pub_b64)
 
     sha = hashlib.sha256(archive).hexdigest()
     downloads = {"n": 0}
@@ -786,7 +800,7 @@ def _package(path, version="1.1.0", platform=None, manifest=True):
 
 def _sign(monkeypatch, path):
     pub, sig = _make_signed(path.read_bytes())
-    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", pub)
+    monkeypatch.setenv("PIVOT_MLDSA_PUBLIC_KEY", pub)
     return sig
 
 

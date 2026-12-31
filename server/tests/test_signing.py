@@ -3,15 +3,29 @@
 import base64
 from unittest.mock import patch
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 
 from pivot.updates.signing import (
     _EMBEDDED_PUBLIC_KEY,
     is_configured,
     public_key,
+    signature_suffix,
     verify_bytes,
     verify_file,
 )
+
+
+def _b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
+
+
+@pytest.fixture
+def no_mldsa_key(monkeypatch):
+    """The Ed25519 fallback: a build with no ML-DSA key embedded."""
+    monkeypatch.delenv("PIVOT_MLDSA_PUBLIC_KEY", raising=False)
+    monkeypatch.setattr("pivot.updates.signing._EMBEDDED_MLDSA_PUBLIC_KEY", "")
 
 
 def test_verify_file_delegates(tmp_path, monkeypatch):
@@ -44,19 +58,19 @@ def test_verify_file_propagates_false(tmp_path, monkeypatch):
     assert verify_file(test_file, "bad_sig") is False
 
 
-def test_public_key_default(monkeypatch):
+def test_public_key_default(monkeypatch, no_mldsa_key):
     """If no environment variable is set, it should return the embedded key."""
     monkeypatch.delenv("PIVOT_EDDSA_PUBLIC_KEY", raising=False)
     assert public_key() == _EMBEDDED_PUBLIC_KEY
 
 
-def test_public_key_env_override(monkeypatch):
+def test_public_key_env_override(monkeypatch, no_mldsa_key):
     """If the environment variable is set, it should be used (and stripped)."""
     monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", "  custom_env_key  ")
     assert public_key() == "custom_env_key"
 
 
-def test_public_key_empty_env(monkeypatch):
+def test_public_key_empty_env(monkeypatch, no_mldsa_key):
     """If the environment variable is empty or only whitespace, it should fall back to the embedded key."""
     monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", "   ")
     assert public_key() == _EMBEDDED_PUBLIC_KEY
@@ -194,3 +208,44 @@ def test_verify_file_real_invalid(tmp_path):
     f.write_bytes(b"tampered contents")
 
     assert verify_file(f, sig_b64, pub_b64) is False
+
+
+def test_mldsa_verifies_and_rejects_tampering():
+    key = MLDSA65PrivateKey.generate()
+    pub, sig = _b64(key.public_key().public_bytes_raw()), _b64(key.sign(b"data"))
+
+    assert verify_bytes(b"data", sig, pub) is True
+    assert verify_bytes(b"tampered", sig, pub) is False
+    other = _b64(MLDSA65PrivateKey.generate().public_key().public_bytes_raw())
+    assert verify_bytes(b"data", sig, other) is False
+
+
+def test_ed25519_is_not_accepted_once_an_mldsa_key_is_set(monkeypatch):
+    """A valid signature from the retired key must not get past the new one."""
+    old = Ed25519PrivateKey.generate()
+    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", _b64(old.public_key().public_bytes_raw()))
+    new = MLDSA65PrivateKey.generate()
+    monkeypatch.setattr(
+        "pivot.updates.signing._EMBEDDED_MLDSA_PUBLIC_KEY",
+        _b64(new.public_key().public_bytes_raw()),
+    )
+
+    assert signature_suffix() == ".mldsa.sig"
+    assert verify_bytes(b"data", _b64(old.sign(b"data"))) is False
+    assert verify_bytes(b"data", _b64(new.sign(b"data"))) is True
+
+
+def test_ed25519_still_works_without_an_mldsa_key(monkeypatch, no_mldsa_key):
+    old = Ed25519PrivateKey.generate()
+    monkeypatch.setenv("PIVOT_EDDSA_PUBLIC_KEY", _b64(old.public_key().public_bytes_raw()))
+
+    assert signature_suffix() == ".sig"
+    assert verify_bytes(b"data", _b64(old.sign(b"data"))) is True
+
+
+def test_embedded_mldsa_key_is_empty_or_well_formed():
+    """Catches a bad paste: a malformed key would make every update fail."""
+    from pivot.updates.signing import _EMBEDDED_MLDSA_PUBLIC_KEY
+
+    if _EMBEDDED_MLDSA_PUBLIC_KEY:
+        assert len(base64.b64decode(_EMBEDDED_MLDSA_PUBLIC_KEY, validate=True)) == 1952

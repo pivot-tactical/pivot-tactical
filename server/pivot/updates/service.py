@@ -347,7 +347,7 @@ class UpdateService:
     # -- default apply (real updater) ------------------------------------- #
 
     def _default_apply(self, release: Release, cfg: dict) -> dict:
-        # Single channel-aware path: verified download (SHA-256 + Ed25519) + a
+        # Single channel-aware path: verified download (SHA-256 + signature) + a
         # staged swap applied on the next restart (§3.7.5). Identical on every
         # platform and channel, so on-the-fly channel switching is honoured.
         mgr = UpdateManager(self._version, self._versions_dir)

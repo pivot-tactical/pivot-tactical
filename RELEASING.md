@@ -2,7 +2,7 @@
 
 PIVOT updates itself the same way on every platform and channel. The app asks
 GitHub for releases, picks the newest one on the selected channel that is newer
-than what's running, downloads its archive, verifies it (SHA-256 and Ed25519
+than what's running, downloads its archive, verifies it (SHA-256 and
 signature), installs it alongside the current version, and switches to it on the
 next restart. Stable builds and dev prereleases come from the same build action
 and update the same way, so you can switch channels at any time (updates only
@@ -19,11 +19,12 @@ ever go up). All of this uses permissively licensed code (see
    stable URL; the version lives in the tag, the release notes and the embedded
    build info.
 2. Each portable archive gets a `.sha256` sidecar, and every published asset
-   (archives and installer) gets a `.sig` sidecar: a base64 Ed25519 signature
-   made with the project's private key (`packaging/sign_appcast.py sign`).
+   (archives and installer) gets two base64 signature files, made by
+   `packaging/sign_appcast.py sign`: `.mldsa.sig` (ML-DSA-65, FIPS 204), which
+   the app checks, and `.sig` (Ed25519), which only v1.1.4 and older check.
 3. In the running app, **Settings → Updates** shows the channel-filtered list.
    **Download & install** (or auto-update) downloads the archive, checks its
-   SHA-256 and its Ed25519 signature against the public key embedded in the
+   SHA-256 and its ML-DSA signature against the public key embedded in the
    app, extracts it to `versions/app-<tag>/`, and writes a pending marker.
 4. On the next restart (the instructor can trigger one from the browser with
    **Restart server** / **Restart now to apply**) the `versions/current` link
@@ -46,8 +47,8 @@ version, a dev tester on `1.1.0-dev.5` only moves to stable once a stable
 ## Offline import
 
 **Settings → Updates → Import update from file** installs a release on a server
-with no internet. The instructor picks the portable archive and its `.sig`
-together, and the update is staged like a downloaded one, ready for the next
+with no internet. The instructor picks the portable archive and its
+`.mldsa.sig` together, and the update is staged like a downloaded one, ready for the next
 restart. The `.sha256` file isn't needed.
 
 - The signature is checked before the archive is opened. It is always required,
@@ -99,15 +100,31 @@ python packaging/sign_appcast.py keygen
 This prints two base64 strings:
 
 - **Private key:** store it as the GitHub Actions secret
-  `PIVOT_EDDSA_PRIVATE_KEY` (Settings → Secrets and variables → Actions). Never
+  `PIVOT_MLDSA_PRIVATE_KEY` (Settings → Secrets and variables → Actions). Never
   commit it.
 - **Public key:** paste it into `server/pivot/updates/signing.py` as
-  `_EMBEDDED_PUBLIC_KEY`. `PIVOT_EDDSA_PUBLIC_KEY` overrides it at runtime,
-  which is useful for a staging feed.
+  `_EMBEDDED_MLDSA_PUBLIC_KEY`. `PIVOT_MLDSA_PUBLIC_KEY` overrides it at
+  runtime, which is useful for a staging feed.
 
-The project key is already embedded, so the updater refuses any release asset
-that has no `.sig` or whose signature doesn't verify. Only an empty public key
-(a fork that clears it) drops back to SHA-256 checks alone.
+Add the secret before the public key reaches `main`: once the key is embedded, a
+build that has signing secrets fails unless the ML-DSA one matches it.
+
+While `_EMBEDDED_MLDSA_PUBLIC_KEY` is empty the app checks the Ed25519 `.sig`
+against `_EMBEDDED_PUBLIC_KEY`, as before. Once it is set, only ML-DSA counts:
+the updater refuses any release asset that has no `.mldsa.sig` or whose
+signature doesn't verify. That includes releases made before the switch, so to
+go back to one, use rollback or install it by hand. Only a fork that clears both
+keys drops back to SHA-256 checks alone.
+
+## Retiring Ed25519
+
+NIST deprecated Ed25519 in December 2026 and disallows new signatures with it
+after 31 December 2027
+([transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines)).
+Releases carry both signatures until then, because v1.1.4 and older accept
+nothing else. To stop, delete the `PIVOT_EDDSA_PRIVATE_KEY` secret; no code
+change is needed. A server still on v1.1.4 or older then can't update itself and
+needs a manual install, so do it once those are gone.
 
 ## Cutting a release
 
@@ -122,7 +139,8 @@ action (`.github/actions/build-pivot`), so they produce identical assets:
 - the portable archive and its `.sha256`;
 - on Windows, the Inno Setup installer, Authenticode-signed if the certificate
   secret is set;
-- a `.sig` for every asset, if `PIVOT_EDDSA_PRIVATE_KEY` is set;
+- a `.mldsa.sig` for every asset if `PIVOT_MLDSA_PRIVATE_KEY` is set, and a
+  `.sig` if `PIVOT_EDDSA_PRIVATE_KEY` is set;
 - published to the GitHub Release for the tag, or as a `-dev.N` prerelease for a
   PR.
 
@@ -134,7 +152,7 @@ touch docs, tests or workflows don't produce one.
 Running the `Release` workflow manually (`workflow_dispatch`) builds and uploads
 workflow artifacts without publishing anything. The build also succeeds without
 the secrets, but the result is unsigned: the installer has no Authenticode
-signature and there are no `.sig` sidecars, so the embedded-key updater will
+signature and there are no signature files, so the embedded-key updater will
 refuse to install it.
 
 ### Version numbering and the dev counter
@@ -157,24 +175,27 @@ refuse to install it.
 
 ## Where the keys live
 
-There are two independent signatures, and no private key is stored in the
+There are two kinds of signature (update and Authenticode), and no private key is stored in the
 repository. Private keys live only in GitHub Actions encrypted secrets, injected
 at build time and masked in logs. Only public material ships in the app or the
 repo.
 
 | Material | Purpose | Stored as | In the repo? |
 | --- | --- | --- | --- |
-| Ed25519 private key | Signs every release asset the in-app updater trusts | Secret `PIVOT_EDDSA_PRIVATE_KEY` | Never |
-| Ed25519 public key | Verifies that signature in the running app | `server/pivot/updates/signing.py` (`_EMBEDDED_PUBLIC_KEY`) | Yes, public by design |
+| ML-DSA-65 private key | Signs every release asset the in-app updater trusts | Secret `PIVOT_MLDSA_PRIVATE_KEY` | Never |
+| ML-DSA-65 public key | Verifies that signature in the running app | `server/pivot/updates/signing.py` (`_EMBEDDED_MLDSA_PUBLIC_KEY`) | Yes, public by design |
+| Ed25519 private key | Also signs them, for v1.1.4 and older | Secret `PIVOT_EDDSA_PRIVATE_KEY` | Never |
+| Ed25519 public key | Used only while no ML-DSA key is embedded | `server/pivot/updates/signing.py` (`_EMBEDDED_PUBLIC_KEY`) | Yes, public by design |
 | Authenticode cert (.pfx) | Stops SmartScreen/UAC warning on the installer | Secrets `WINDOWS_CERTIFICATE` (base64) and `WINDOWS_CERTIFICATE_PASSWORD` | Never |
 
-If either secret is missing the workflow still succeeds and skips that
+If the secrets are missing the workflow still succeeds and skips that
 signature, so contributors can build without the keys. Only an official run
 produces fully signed assets.
 
-To rotate the Ed25519 key: mint a new one, update the GitHub secret and
-`_EMBEDDED_PUBLIC_KEY`, and ship an app build carrying the new public key before
-retiring the old key.
+The app trusts one ML-DSA key at a time, so to rotate it: mint a new one, ship a
+release signed with the old key that embeds the new public key, then switch the
+secret. The build check above compares the two, so that one release has to be
+signed by hand.
 
 ## One-off: configure Authenticode (optional)
 
@@ -194,6 +215,6 @@ RFC 3161 timestamp).
 ## Notes
 
 - **Signing order matters:** Authenticode runs first because it rewrites the
-  `.exe`; the Ed25519 `.sig` is then computed over the signed bytes.
+  `.exe`; the update signatures are then computed over the signed bytes.
 - **AppId:** the GUID in `packaging/pivot.iss` is the upgrade identity. Keep it
   constant so installers upgrade in place.
