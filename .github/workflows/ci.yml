@@ -80,8 +80,10 @@ jobs:
 
       - name: Install & build
         working-directory: frontend
+        # npm ci installs exactly what package-lock.json records (and fails if
+        # it is out of date with package.json), the same as the release build.
         run: |
-          npm install
+          npm ci
           npm run build
 
       - name: Run tests
