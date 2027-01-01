@@ -133,7 +133,9 @@ action (`.github/actions/build-pivot`), so they produce identical assets:
 - a `.mldsa.sig` for every asset if `PIVOT_MLDSA_PRIVATE_KEY` is set;
 - a CycloneDX SBOM per platform (`PIVOT-Tactical-win64.cdx.json`,
   `PIVOT-Tactical-linux-x86_64.cdx.json`);
-- GitHub build attestations for the archives, the installer and the SBOMs (see
+- GitHub build attestations for the archives, the installer and the SBOMs, with
+  a copy of each platform's provenance attestation as
+  `PIVOT-Tactical-<platform>.intoto.jsonl` (see
   [Verifying a download](#verifying-a-download));
 - published to the GitHub Release for the tag, or as a `-dev.N` prerelease for a
   PR.
@@ -186,7 +188,9 @@ gh attestation verify PIVOT-Tactical-win64.zip -R pivot-tactical/pivot-tactical
 ```
 
 Add `--predicate-type https://cyclonedx.org/bom` to check the SBOM attestation
-instead. To check that it came from a stable release rather than a PR
+instead. To check without looking the attestation up on GitHub, download the
+platform's `.intoto.jsonl` from the same release and add
+`--bundle PIVOT-Tactical-win64.intoto.jsonl`. To check that it came from a stable release rather than a PR
 prerelease, add `--source-ref refs/tags/v1.2.0`.
 
 The SBOM is made by [Syft](https://github.com/anchore/syft) from the finished
