@@ -56,9 +56,16 @@ Each tool has a way to mute a finding:
 - CodeQL: query filters, `paths-ignore` or a dismissed alert;
 - zizmor: `# zizmor: ignore[...]` or a `zizmor.yml`;
 - gitleaks: `.gitleaksignore` or `# gitleaks:allow`;
+- actionlint: `.github/actionlint.yaml` ignore patterns;
 - Ruff: `# noqa`.
 
 **Never add, widen or renew any of them unattended.** Add one only when the user has explicitly accepted that specific finding, record why and who decided next to it, and say so in the pull request. Do not weaken the checks either: no `continue-on-error`, no lowering `min-severity` or the query suite, no excluding paths, no changing when they run.
+
+### Workflow lint (actionlint)
+
+`.github/workflows/actionlint.yml` runs [actionlint](https://github.com/rhysd/actionlint) on every pull request, called from `ci.yml` like the scans above; the prerelease build waits for it. It checks every workflow for mistakes that make it fail or misbehave: bad syntax, expressions of the wrong type, `needs:` or job outputs that don't exist, wrong action inputs and runner labels, and (through shellcheck) the shell in `run:` steps. zizmor covers security; actionlint covers correctness. Any finding fails the check.
+
+Run it locally before pushing a workflow change: `actionlint` from the repository root. Fix what it reports. Its ignore list (`.github/actionlint.yaml`) is a suppression like the ones above, so it is the owner's decision too. It holds one entry, for the deliberate `$/` self-repository paths, which actionlint does not yet understand.
 
 ### OpenSSF Scorecard
 

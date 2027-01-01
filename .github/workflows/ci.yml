@@ -126,6 +126,11 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: $/.github/workflows/zizmor.yml
 
+  actionlint:
+    name: Workflow lint
+    if: github.event_name == 'pull_request'
+    uses: $/.github/workflows/actionlint.yml
+
   # A prerelease is built only when a commit actually changes the app or its
   # build. This is an ALLOWLIST: it ignores test files, CI/workflows, agentic
   # tool logs (.claude/**), docs, LICENSE/NOTICE — anything that doesn't change
@@ -169,7 +174,9 @@ jobs:
           allow='^(server/pivot/|server/requirements\.txt$|server/pyproject\.toml$|frontend/src/|frontend/public/|frontend/index\.html$|frontend/package(-lock)?\.json$|frontend/vite\.config\.ts$|frontend/tsconfig|packaging/)'
           changed=$(git diff --name-only "$base" "$after" 2>/dev/null || true)
           echo "Changed files in this push:" >&2; echo "$changed" >&2
-          if echo "$changed" | grep -qE "$allow"; then
+          # A here-string, not `echo | grep -q`: under pipefail, grep -q exiting
+          # on its first match can fail the pipe and wrongly skip the build.
+          if grep -qE "$allow" <<<"$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false (no app/build files changed in this push)" >&2
@@ -183,11 +190,12 @@ jobs:
   # version (the first build after shipping v1.0.0 is v1.0.1-dev.1), so it's
   # derived from the existing releases rather than the global run number.
   #
-  # Waits for every other check (tests, builds and security scans) so no tag is
-  # claimed and no build runner is started for a commit that fails any of them.
+  # Waits for every other check (tests, builds, security scans and workflow
+  # lint) so no tag is claimed and no build runner is started for a commit that
+  # fails any of them.
   prerelease-version:
     name: Compute prerelease version
-    needs: [changes, backend, frontend, codeql, gitleaks, osv-scanner, zizmor]
+    needs: [changes, backend, frontend, codeql, gitleaks, osv-scanner, zizmor, actionlint]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&

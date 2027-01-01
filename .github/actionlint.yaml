@@ -1,0 +1,13 @@
+# actionlint settings (see .github/workflows/actionlint.yml).
+#
+# This is a suppression, so per AGENTS.md it is the owner's decision. It was
+# added when the owner asked for actionlint, and it ignores one false positive:
+# the `$/...` self-repository form used for the local composite action and the
+# reusable scan workflows. That form is deliberate (it resolves a zizmor
+# finding) and works on GitHub, but actionlint 1.7.12 does not know it. Only
+# messages that quote a `$/.github/actions/` or `$/.github/workflows/` path are
+# ignored; every other finding in these files is still reported.
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      - '"\$/\.github/(actions|workflows)/'
