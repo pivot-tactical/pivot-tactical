@@ -1,9 +1,10 @@
 name: Build PIVOT bundle
 description: >-
   Build the frontend + PyInstaller bundle for the current OS, wrap Windows in an
-  Inno Setup installer, sign every published asset with the project's ML-DSA key
-  (and Authenticode-sign the Windows installer when a cert is provided), then
-  upload them as a workflow artifact. Shared by BOTH the prerelease (PR) builds
+  Inno Setup installer, write a CycloneDX SBOM, sign every published asset with
+  the project's ML-DSA key (and Authenticode-sign the Windows installer when a
+  cert is provided), attest their build provenance and SBOM, then upload them as
+  a workflow artifact. Shared by BOTH the prerelease (PR) builds
   and the tagged release build so the two trains are byte-for-byte identical in
   form and update exactly the same way.
 
@@ -157,6 +158,49 @@ runs:
         }
         finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }
 
+    # --- SBOM: every component that ships, one CycloneDX file per platform ---
+    # Scans what is actually in the bundle, not the requirements files: the spec
+    # copies each runtime package's dist-info into it (for the licence texts),
+    # and that is what Syft reads, so the list matches the build exactly,
+    # platform differences included (uvloop is Linux-only, for one). The
+    # frontend ships as built JS with no package metadata, so its lockfile is
+    # scanned alongside; Syft leaves out dev dependencies by default. Native
+    # libraries with no package metadata (libsndfile, for one) are not detected;
+    # THIRD-PARTY-LICENSES.md still lists them.
+    #
+    # Runs after the archive and installer are built, so moving the bundle out
+    # of dist/ cannot change them.
+    - name: Install Syft
+      id: syft
+      uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      with:
+        syft-version: v1.58.0
+
+    - name: Generate SBOM
+      id: sbom
+      shell: bash
+      env:
+        SYFT: ${{ steps.syft.outputs.cmd }}
+        ARTIFACT: ${{ inputs.artifact }}
+        PIVOT_VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        # A relative path, so Git Bash on Windows passes Syft a plain path.
+        src="sbom-src"
+        mkdir -p "$src/frontend"
+        mv dist/PIVOT-Tactical "$src/"
+        cp frontend/package.json frontend/package-lock.json "$src/frontend/"
+        sbom="PIVOT-Tactical-$ARTIFACT.cdx.json"
+        "$SYFT" scan "dir:$src" --source-name PIVOT-Tactical --source-version "$PIVOT_VERSION" \
+          -q -o "cyclonedx-json=$sbom"
+        count=$(python -c "import json,sys;print(len(json.load(open(sys.argv[1])).get('components',[])))" "$sbom")
+        echo "$sbom: $count components"
+        # A near-empty SBOM means the scan missed the bundle's metadata.
+        if [ "$count" -lt 20 ]; then
+          echo "::error::SBOM lists only $count components; expected the bundle's Python packages."
+          exit 1
+        fi
+        echo "path=$sbom" >> "$GITHUB_OUTPUT"
+
     # --- Sign every published asset (authenticity for the in-app updater). The
     #     app verifies <asset>.mldsa.sig (ML-DSA) against its embedded public key
     #     before staging. Identical on both trains. ---
@@ -173,6 +217,30 @@ runs:
           fi
         done
 
+    # --- Attestations: signed records, kept by GitHub and the public Sigstore
+    #     log, of which commit and workflow run built each download, and of its
+    #     SBOM. Anyone can check a file with `gh attestation verify` (see
+    #     RELEASING.md). The calling job needs `id-token: write` and
+    #     `attestations: write`. The .sha256 and .mldsa.sig sidecars are not
+    #     attested: they describe the archives, which are. ---
+    - name: Attest build provenance
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          PIVOT-Tactical-win64.zip
+          PIVOT-Tactical-linux-x86_64.tar.gz
+          PIVOT-Tactical-Setup.exe
+          PIVOT-Tactical-*.cdx.json
+
+    - name: Attest SBOM
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          PIVOT-Tactical-win64.zip
+          PIVOT-Tactical-linux-x86_64.tar.gz
+          PIVOT-Tactical-Setup.exe
+        sbom-path: ${{ steps.sbom.outputs.path }}
+
     - name: Upload build artifact
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
@@ -183,4 +251,5 @@ runs:
           PIVOT-Tactical-*.sha256
           PIVOT-Tactical-*.mldsa.sig
           PIVOT-Tactical-Setup.exe
+          PIVOT-Tactical-*.cdx.json
         if-no-files-found: error
