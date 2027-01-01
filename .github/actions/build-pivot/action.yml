@@ -192,7 +192,7 @@ runs:
         sbom="PIVOT-Tactical-$ARTIFACT.cdx.json"
         "$SYFT" scan "dir:$src" --source-name PIVOT-Tactical --source-version "$PIVOT_VERSION" \
           -q -o "cyclonedx-json=$sbom"
-        count=$(python -c "import json,sys;print(len(json.load(open(sys.argv[1])).get('components',[])))" "$sbom")
+        count=$(python -c "import json,sys;print(len(json.load(open(sys.argv[1], encoding='utf-8')).get('components',[])))" "$sbom")
         echo "$sbom: $count components"
         # A near-empty SBOM means the scan missed the bundle's metadata.
         if [ "$count" -lt 20 ]; then
