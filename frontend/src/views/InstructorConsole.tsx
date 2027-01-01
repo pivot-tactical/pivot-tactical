@@ -1058,12 +1058,12 @@ function SettingsTab({ mustChangePassword, onTimezone, socket, onRestart, sessio
 
   // Offline import: the release archive plus its signature file, picked together.
   async function importUpdate(files: File[]) {
-    const sig = files.find((f) => f.name.endsWith(".sig"));
+    const sig = files.find((f) => f.name.endsWith(".mldsa.sig"));
     const pkg = files.find((f) => /\.(zip|tar\.gz)$/i.test(f.name));
     setApplyErr(null);
     setImportNote(null);
     if (!sig || !pkg || files.length !== 2) {
-      setApplyErr("Select two files together: the release package (.zip or .tar.gz) and its signature file (.sig).");
+      setApplyErr("Select two files together: the release package (.zip or .tar.gz) and its signature file (.mldsa.sig).");
       return;
     }
     setApplying("import:");

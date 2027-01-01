@@ -227,7 +227,7 @@ export const api = {
         tag, asset_url: assetUrl, sha256_url: sha256Url, sig_url: sigUrl, asset_name: assetName,
       }),
     }),
-  // Offline import: upload a release archive with the contents of its .sig file.
+  // Offline import: upload a release archive with the contents of its .mldsa.sig file.
   importUpdate: async (file: File, signature: string) =>
     jsonFetch<{ staged: boolean; tag: string; older: boolean; restart_required: boolean }>(
       `/api/admin/updates/import?name=${encodeURIComponent(file.name)}`,

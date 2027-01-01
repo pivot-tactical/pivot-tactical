@@ -14,6 +14,7 @@ import asyncio
 import os
 import socket
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 # Printed before the slow imports below (uvicorn, pivot.api.app — which pulls in
@@ -166,11 +167,11 @@ async def _serve_with_redirect(server: uvicorn.Server, settings: Settings) -> No
 
 
 def run_server(
-    settings: Settings, manager: SessionManager, tls: tuple[Path, Path] | None = None
+    settings: Settings, manager: SessionManager, tls: Sequence[tuple[Path, Path]] = ()
 ) -> None:
-    app = create_app(settings, manager=manager, force_https=tls is not None)
-    if tls is not None:
-        certfile, keyfile = tls
+    app = create_app(settings, manager=manager, force_https=bool(tls))
+    if tls:
+        certfile, keyfile = tls[0]
         tls_kwargs = {"ssl_certfile": str(certfile), "ssl_keyfile": str(keyfile)}
         # Loopback + ephemeral port: the public port is owned by the redirector
         # (see _serve_with_redirect), which proxies TLS connections here.
@@ -185,6 +186,11 @@ def run_server(
             proxy_headers=False,
             **tls_kwargs,
         )
+        # uvicorn takes one certificate. OpenSSL holds one per key type and
+        # picks for each client, so add the others to the context it built.
+        config.load()
+        for pair in tls[1:]:
+            config.ssl.load_cert_chain(*pair)
     else:
         config = uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info")
     server = uvicorn.Server(config)
@@ -199,7 +205,7 @@ def run_server(
     app.state.request_restart = request_restart
     app.state.restart_requested = False
 
-    coro = _serve_with_redirect(server, settings) if tls is not None else server.serve()
+    coro = _serve_with_redirect(server, settings) if tls else server.serve()
     _run_uvicorn_coro(coro, config)
 
     if getattr(app.state, "restart_requested", False):
@@ -363,7 +369,7 @@ def _relaunch_after(pid: int, settings: Settings) -> int:
 
 
 def _print_startup_message(
-    ip: str, port: int, tls: tuple[Path, Path] | None, is_default_password: bool
+    ip: str, port: int, tls: Sequence[tuple[Path, Path]], is_default_password: bool
 ) -> str:
     scheme = "https" if tls else "http"
     url = f"{scheme}://{ip}:{port}"
@@ -430,11 +436,11 @@ def _start_server(settings: Settings, tray_arg: bool | None) -> None:
     # localhost) — over plain HTTP at a LAN address, Firefox never even shows
     # the permission prompt (`navigator.mediaDevices` is undefined there).
     # Self-signed TLS is the only option for an offline LAN tool, so generate
-    # one covering this address; on any failure fall back to plain HTTP rather
-    # than refuse to start.
-    from pivot.runtime.tls import ensure_cert
+    # certificates covering this address; on any failure fall back to plain
+    # HTTP rather than refuse to start.
+    from pivot.runtime.tls import ensure_certs
 
-    tls = ensure_cert(settings.data_dir / "tls", ip)
+    tls = ensure_certs(settings.data_dir / "tls", ip)
     url = _print_startup_message(ip, settings.port, tls, auth.is_default())
 
     if _use_tray(tray_arg):

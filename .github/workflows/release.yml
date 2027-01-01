@@ -51,7 +51,6 @@ jobs:
         with:
           artifact: ${{ matrix.artifact }}
           version: ${{ env.REL_VERSION }}
-          eddsa_private_key: ${{ secrets.PIVOT_EDDSA_PRIVATE_KEY }}
           mldsa_private_key: ${{ secrets.PIVOT_MLDSA_PRIVATE_KEY }}
           windows_certificate: ${{ secrets.WINDOWS_CERTIFICATE }}
           windows_certificate_password: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
@@ -59,7 +58,7 @@ jobs:
       # --- publish to the GitHub Release on a tag ---
       # The shared action leaves the assets in the workspace. Version-agnostic
       # names give a stable releases/latest/download URL; each archive ships its
-      # .sha256 (integrity) and .mldsa.sig / .sig (authenticity), which the in-app
+      # .sha256 (integrity) and .mldsa.sig (authenticity), which the in-app
       # updater verifies before staging.
       #
       # Uses the runner's own `gh` CLI rather than a third-party release action.
@@ -76,7 +75,7 @@ jobs:
         run: |
           shopt -s nullglob
           files=(PIVOT-Tactical-win64.zip PIVOT-Tactical-linux-x86_64.tar.gz \
-                 PIVOT-Tactical-*.sha256 PIVOT-Tactical-*.sig PIVOT-Tactical-Setup.exe)
+                 PIVOT-Tactical-*.sha256 PIVOT-Tactical-*.mldsa.sig PIVOT-Tactical-Setup.exe)
           present=()
           for f in "${files[@]}"; do [ -e "$f" ] && present+=("$f"); done
           if [ ${#present[@]} -eq 0 ]; then

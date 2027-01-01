@@ -1,7 +1,7 @@
 name: Build PIVOT bundle
 description: >-
   Build the frontend + PyInstaller bundle for the current OS, wrap Windows in an
-  Inno Setup installer, sign every published asset with the project's Ed25519 key
+  Inno Setup installer, sign every published asset with the project's ML-DSA key
   (and Authenticode-sign the Windows installer when a cert is provided), then
   upload them as a workflow artifact. Shared by BOTH the prerelease (PR) builds
   and the tagged release build so the two trains are byte-for-byte identical in
@@ -15,10 +15,6 @@ inputs:
     description: >-
       Version to embed. When empty, a prerelease version `<base>-dev.<run>` is
       computed from server/pivot/version.py.
-    required: false
-    default: ""
-  eddsa_private_key:
-    description: Base64 Ed25519 private key (CI secret) used to sign assets.
     required: false
     default: ""
   mldsa_private_key:
@@ -37,9 +33,12 @@ inputs:
 runs:
   using: composite
   steps:
+    # On Windows, Python bundles OpenSSL, and post-quantum TLS needs 3.5 or newer
+    # (see server/pivot/runtime/tls.py). Use a Python that still gets Windows
+    # builds, or that copy stops being patched. Linux uses the runner's OpenSSL.
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.11"
+        python-version: "3.14"
 
     - name: Resolve version
       id: version
@@ -160,18 +159,16 @@ runs:
 
     # --- Sign every published asset (authenticity for the in-app updater). The
     #     app verifies <asset>.mldsa.sig (ML-DSA) against its embedded public key
-    #     before staging; <asset>.sig (Ed25519) is for installs from before the
-    #     switch. Identical on both trains. ---
+    #     before staging. Identical on both trains. ---
     - name: Sign assets
-      if: inputs.eddsa_private_key != '' || inputs.mldsa_private_key != ''
+      if: inputs.mldsa_private_key != ''
       shell: bash
       env:
-        PIVOT_EDDSA_PRIVATE_KEY: ${{ inputs.eddsa_private_key }}
         PIVOT_MLDSA_PRIVATE_KEY: ${{ inputs.mldsa_private_key }}
       run: |
         for f in PIVOT-Tactical-win64.zip PIVOT-Tactical-linux-x86_64.tar.gz PIVOT-Tactical-Setup.exe; do
           if [ -f "$f" ]; then
-            python packaging/sign_appcast.py sign --file "$f"
+            python packaging/sign_release.py sign --file "$f"
             echo "signed $f"
           fi
         done
@@ -184,6 +181,6 @@ runs:
           PIVOT-Tactical-win64.zip
           PIVOT-Tactical-linux-x86_64.tar.gz
           PIVOT-Tactical-*.sha256
-          PIVOT-Tactical-*.sig
+          PIVOT-Tactical-*.mldsa.sig
           PIVOT-Tactical-Setup.exe
         if-no-files-found: error

@@ -134,21 +134,14 @@ def test_release_from_github_picks_win64_zip():
     assert r.asset_url == "http://x/win"
 
 
-@pytest.mark.parametrize(
-    ("mldsa_key", "expected"), [("a-key", "http://x/w.mldsa.sig"), ("", "http://x/w.sig")]
-)
-def test_release_picks_the_signature_the_active_key_checks(monkeypatch, mldsa_key, expected):
-    from pivot.updates import signing
-
-    monkeypatch.delenv("PIVOT_MLDSA_PUBLIC_KEY", raising=False)
-    monkeypatch.setattr(signing, "_EMBEDDED_MLDSA_PUBLIC_KEY", mldsa_key)
+def test_release_picks_the_mldsa_signature():
     name = "PIVOT-Tactical-win64.zip"
     assets = [
         {"name": name + suffix, "browser_download_url": f"http://x/w{suffix}"}
-        for suffix in ("", ".sig", ".mldsa.sig")
+        for suffix in ("", ".sig", ".mldsa.sig")  # v1.1.5 published both
     ]
     r = Release.from_github({"tag_name": "v2.0.0", "assets": assets}, asset_pattern="win64")
-    assert r.sig_url == expected
+    assert r.sig_url == "http://x/w.mldsa.sig"
 
 
 def test_release_from_github_picks_linux_tarball():

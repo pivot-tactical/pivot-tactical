@@ -266,7 +266,7 @@ class Release:
             sha256_url = by_name.get(asset_name + ".sha256", "")
             # Signature of the archive (authenticity), verified against the
             # embedded public key before any staged swap.
-            sig_url = by_name.get(asset_name + signing.signature_suffix(), "")
+            sig_url = by_name.get(asset_name + signing.SIGNATURE_SUFFIX, "")
         return cls(
             tag=data.get("tag_name", ""),
             name=data.get("name", "") or data.get("tag_name", ""),
@@ -343,7 +343,7 @@ def _verify_signature(dest: Path, release: Release, token: str | None) -> None:
     if not release.sig_url:
         dest.unlink(missing_ok=True)
         raise ValueError(
-            f"Update is not signed (no {signing.signature_suffix()} file) — refusing to install an "
+            f"Update is not signed (no {signing.SIGNATURE_SUFFIX} file) — refusing to install an "
             f"unverified build ({release.asset_name})"
         )
     try:
@@ -626,7 +626,7 @@ class UpdateManager:
             raise ValueError("This build has no update key, so it cannot verify a package.")
         if not signing.verify_file(package, signature_b64.strip(), signing.public_key()):
             raise ValueError(
-                f"Signature check failed. Use the package and the {signing.signature_suffix()} file "
+                f"Signature check failed. Use the package and the {signing.SIGNATURE_SUFFIX} file "
                 "from the same release."
             )
         with _STAGE_LOCK:
