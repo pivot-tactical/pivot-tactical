@@ -131,6 +131,10 @@ action (`.github/actions/build-pivot`), so they produce identical assets:
 - on Windows, the Inno Setup installer, Authenticode-signed if the certificate
   secret is set;
 - a `.mldsa.sig` for every asset if `PIVOT_MLDSA_PRIVATE_KEY` is set;
+- a CycloneDX SBOM per platform (`PIVOT-Tactical-win64.cdx.json`,
+  `PIVOT-Tactical-linux-x86_64.cdx.json`);
+- GitHub build attestations for the archives, the installer and the SBOMs (see
+  [Verifying a download](#verifying-a-download));
 - published to the GitHub Release for the tag, or as a `-dev.N` prerelease for a
   PR.
 
@@ -162,6 +166,36 @@ refuse to install it.
 - **Prerelease cleanup** keeps the newest 10 `-dev.N` prereleases. Stable
   releases are never pruned (the filter needs `prerelease == true` and a `-dev.`
   tag), so every shipped version stays available for rollback.
+
+## Verifying a download
+
+Every build, stable or prerelease, records two signed
+[artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations)
+for each archive and the installer. They are kept by GitHub and in the public
+Sigstore log, and need no key of ours.
+
+- **Build provenance** names the commit, workflow and run that built the file.
+  It shows where a download came from. The `.mldsa.sig` is what the updater
+  checks, and shows the file was signed with our key.
+- **SBOM** ties the file to its CycloneDX list of components.
+
+Check a download with the GitHub CLI:
+
+```bash
+gh attestation verify PIVOT-Tactical-win64.zip -R pivot-tactical/pivot-tactical
+```
+
+Add `--predicate-type https://cyclonedx.org/bom` to check the SBOM attestation
+instead. To check that it came from a stable release rather than a PR
+prerelease, add `--source-ref refs/tags/v1.2.0`.
+
+The SBOM is made by [Syft](https://github.com/anchore/syft) from the finished
+bundle: the Python packages whose metadata `packaging/pivot.spec` copies in,
+the bundled Python runtime, and the frontend's production npm packages from its
+lockfile. Native libraries that carry no package metadata, such as libsndfile,
+are not detected; `THIRD-PARTY-LICENSES.md` lists them. The build fails if the
+SBOM lists fewer than 20 components, which would mean the scan missed the
+bundle.
 
 ## Where the keys live
 

@@ -270,6 +270,10 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       needs.changes.outputs.code == 'true'
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write # sign the build attestations (Sigstore)
+      attestations: write # store the build attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -290,6 +294,10 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       needs.changes.outputs.code == 'true'
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write # sign the build attestations (Sigstore)
+      attestations: write # store the build attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -30,6 +30,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write # publish release assets
+      id-token: write # sign the build attestations (Sigstore)
+      attestations: write # store the build attestations
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +62,7 @@ jobs:
       # names give a stable releases/latest/download URL; each archive ships its
       # .sha256 (integrity) and .mldsa.sig (authenticity), which the in-app
       # updater verifies before staging.
+      # Each platform's CycloneDX SBOM (.cdx.json) is published alongside.
       #
       # Uses the runner's own `gh` CLI rather than a third-party release action.
       # Both matrix jobs publish to the same tag: whichever gets there first
@@ -75,7 +78,8 @@ jobs:
         run: |
           shopt -s nullglob
           files=(PIVOT-Tactical-win64.zip PIVOT-Tactical-linux-x86_64.tar.gz \
-                 PIVOT-Tactical-*.sha256 PIVOT-Tactical-*.mldsa.sig PIVOT-Tactical-Setup.exe)
+                 PIVOT-Tactical-*.sha256 PIVOT-Tactical-*.mldsa.sig PIVOT-Tactical-Setup.exe \
+                 PIVOT-Tactical-*.cdx.json)
           present=()
           for f in "${files[@]}"; do [ -e "$f" ] && present+=("$f"); done
           if [ ${#present[@]} -eq 0 ]; then
