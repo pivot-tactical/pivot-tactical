@@ -156,8 +156,7 @@ restarts, so it never interrupts a running exercise:
   another computer, download the package for the server's system
   (`PIVOT-Tactical-win64.zip` or `PIVOT-Tactical-linux-x86_64.tar.gz`) and the
   matching `.mldsa.sig` file from the release, copy them over, and select both
-  files. A server still on v1.1.4 or older needs the `.sig` file instead.
-  Releases older than v1.1.4 can't be imported.
+  files. Releases older than v1.1.5 can't be imported.
 - Every update, downloaded or imported, must carry a valid signature (ML-DSA, a
   post-quantum NIST standard).
   Downloads are also checked by SHA-256.

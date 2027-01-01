@@ -19,9 +19,8 @@ ever go up). All of this uses permissively licensed code (see
    stable URL; the version lives in the tag, the release notes and the embedded
    build info.
 2. Each portable archive gets a `.sha256` sidecar, and every published asset
-   (archives and installer) gets two base64 signature files, made by
-   `packaging/sign_appcast.py sign`: `.mldsa.sig` (ML-DSA-65, FIPS 204), which
-   the app checks, and `.sig` (Ed25519), which only v1.1.4 and older check.
+   (archives and installer) gets a base64 ML-DSA-65 (FIPS 204) signature,
+   `.mldsa.sig`, made by `packaging/sign_release.py sign`.
 3. In the running app, **Settings → Updates** shows the channel-filtered list.
    **Download & install** (or auto-update) downloads the archive, checks its
    SHA-256 and its ML-DSA signature against the public key embedded in the
@@ -94,7 +93,7 @@ The server has no desktop GUI; everyone uses a browser.
 ## One-off: mint the signing key
 
 ```bash
-python packaging/sign_appcast.py keygen
+python packaging/sign_release.py keygen
 ```
 
 This prints two base64 strings:
@@ -107,24 +106,16 @@ This prints two base64 strings:
   runtime, which is useful for a staging feed.
 
 Add the secret before the public key reaches `main`: once the key is embedded, a
-build that has signing secrets fails unless the ML-DSA one matches it.
+build that has the secret fails unless the two match.
 
-While `_EMBEDDED_MLDSA_PUBLIC_KEY` is empty the app checks the Ed25519 `.sig`
-against `_EMBEDDED_PUBLIC_KEY`, as before. Once it is set, only ML-DSA counts:
-the updater refuses any release asset that has no `.mldsa.sig` or whose
-signature doesn't verify. That includes releases made before the switch, so to
-go back to one, use rollback or install it by hand. Only a fork that clears both
-keys drops back to SHA-256 checks alone.
+The updater refuses any release asset that has no `.mldsa.sig` or whose
+signature doesn't verify. Releases before v1.1.5 don't have one, so to go back to
+one of those, use rollback or install it by hand. Only a fork that clears the key
+drops back to SHA-256 checks alone.
 
-## Retiring Ed25519
-
-NIST deprecated Ed25519 in December 2026 and disallows new signatures with it
-after 31 December 2027
-([transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines)).
-Releases carry both signatures until then, because v1.1.4 and older accept
-nothing else. To stop, delete the `PIVOT_EDDSA_PRIVATE_KEY` secret; no code
-change is needed. A server still on v1.1.4 or older then can't update itself and
-needs a manual install, so do it once those are gone.
+v1.1.4 and older check only the Ed25519 `.sig` file, which v1.1.5 was the last
+release to carry. They must update to v1.1.5 first, or install a newer version by
+hand.
 
 ## Cutting a release
 
@@ -139,8 +130,7 @@ action (`.github/actions/build-pivot`), so they produce identical assets:
 - the portable archive and its `.sha256`;
 - on Windows, the Inno Setup installer, Authenticode-signed if the certificate
   secret is set;
-- a `.mldsa.sig` for every asset if `PIVOT_MLDSA_PRIVATE_KEY` is set, and a
-  `.sig` if `PIVOT_EDDSA_PRIVATE_KEY` is set;
+- a `.mldsa.sig` for every asset if `PIVOT_MLDSA_PRIVATE_KEY` is set;
 - published to the GitHub Release for the tag, or as a `-dev.N` prerelease for a
   PR.
 
@@ -184,8 +174,6 @@ repo.
 | --- | --- | --- | --- |
 | ML-DSA-65 private key | Signs every release asset the in-app updater trusts | Secret `PIVOT_MLDSA_PRIVATE_KEY` | Never |
 | ML-DSA-65 public key | Verifies that signature in the running app | `server/pivot/updates/signing.py` (`_EMBEDDED_MLDSA_PUBLIC_KEY`) | Yes, public by design |
-| Ed25519 private key | Also signs them, for v1.1.4 and older | Secret `PIVOT_EDDSA_PRIVATE_KEY` | Never |
-| Ed25519 public key | Used only while no ML-DSA key is embedded | `server/pivot/updates/signing.py` (`_EMBEDDED_PUBLIC_KEY`) | Yes, public by design |
 | Authenticode cert (.pfx) | Stops SmartScreen/UAC warning on the installer | Secrets `WINDOWS_CERTIFICATE` (base64) and `WINDOWS_CERTIFICATE_PASSWORD` | Never |
 
 If the secrets are missing the workflow still succeeds and skips that

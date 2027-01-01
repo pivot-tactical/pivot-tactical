@@ -370,7 +370,7 @@ describe('InstructorConsole', () => {
     });
     const input = screen.getByLabelText('Update package and signature');
     const pkg = new File(['zip'], 'PIVOT-Tactical-win64.zip');
-    const sig = new File(['c2ln\n'], 'PIVOT-Tactical-win64.zip.sig');
+    const sig = new File(['c2ln\n'], 'PIVOT-Tactical-win64.zip.mldsa.sig');
     sig.text = async () => 'c2ln\n';
 
     await act(async () => { fireEvent.change(input, { target: { files: [pkg] } }); });
