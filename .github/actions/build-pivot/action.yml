@@ -224,6 +224,7 @@ runs:
     #     `attestations: write`. The .sha256 and .mldsa.sig sidecars are not
     #     attested: they describe the archives, which are. ---
     - name: Attest build provenance
+      id: provenance
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-path: |
@@ -241,6 +242,24 @@ runs:
           PIVOT-Tactical-Setup.exe
         sbom-path: ${{ steps.sbom.outputs.path }}
 
+    # A copy of the provenance attestation is published with the release as
+    # <name>.intoto.jsonl, so it can be checked offline (`gh attestation verify
+    # --bundle`) and tools such as OpenSSF Scorecard, which look only at release
+    # files, can see it.
+    - name: Save provenance for the release
+      shell: bash
+      env:
+        BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        ARTIFACT: ${{ inputs.artifact }}
+      run: |
+        out="PIVOT-Tactical-$ARTIFACT.intoto.jsonl"
+        cp "$BUNDLE" "$out"
+        if [ ! -s "$out" ]; then
+          echo "::error::The provenance bundle is empty."
+          exit 1
+        fi
+        echo "saved $out"
+
     - name: Upload build artifact
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
@@ -252,4 +271,5 @@ runs:
           PIVOT-Tactical-*.mldsa.sig
           PIVOT-Tactical-Setup.exe
           PIVOT-Tactical-*.cdx.json
+          PIVOT-Tactical-*.intoto.jsonl
         if-no-files-found: error
